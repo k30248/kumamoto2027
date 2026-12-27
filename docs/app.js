@@ -304,6 +304,7 @@ function bookings() {
 const fact = (k, v) => (v ? `<div><dt>${t(k)}</dt><dd>${esc(v)}</dd></div>` : '');
 const dash = '<span class="none">–</span>'; // a spot still waiting to be filled in
 const spotFor = (k, v) => `<div><dt>${t(k)}</dt><dd>${v ? esc(v) : dash}</dd></div>`;
+const phoneFact = (v) => { const n = v.replace(/[^\d+]/g, ''); return `<div><dt>${t('phone')}</dt><dd>${n ? `<a href="tel:${n}">${esc(v)}</a>` : dash}</dd></div>`; };
 function itemPage() {
   const at = find(S.nav.id);
   if (!at) return `${backBtn()}<p class="center">${t('e_gone')}</p>`;
@@ -318,7 +319,7 @@ function itemPage() {
     ${(!ph || x.kind === 'stay') && spot(x) ? `<div class="gmap small">${placeMap(x)}</div>` : ''}
     <dl class="facts">
       ${books ? `<div class="big"><div><dt>${t('resv')}</dt><dd>${x.resv ? `<b>${esc(x.resv)}</b>` : dash}</dd></div>${x.resv ? `<button type="button" class="mini" data-act="copy" data-arg="${esc(x.resv)}">${t('copy')}</button>` : ''}</div>
-      <div class="two">${spotFor('resvName', x.resvName)}${spotFor('people', bookOf(x).n)}</div><div class="two">${spotFor('phone', x.phone)}${spotFor('resvPhoto', '')}</div>` : fact('resvName', x.resvName) + fact('phone', x.phone)}
+      <div class="two">${spotFor('resvName', x.resvName)}${spotFor('people', bookOf(x).n)}</div><div class="two tel">${phoneFact(x.phone)}${spotFor('resvPhoto', '')}</div>` : fact('resvName', x.resvName) + (x.phone ? phoneFact(x.phone) : '')}
       ${x.kind === 'stay' ? `<div><table class="rooms"><thead><tr><th>${t('rooms')}</th><th>${t('r_who')}</th><th>${t('r_type')}</th><th>${t('r_num')}</th></tr></thead><tbody>${roomsOf(x).map((r, i) => `<tr><th>${i + 1}</th>${['who', 'type', 'num'].map((k) => `<td>${r[k] ? esc(r[k]) : dash}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
       ${x.title.ja && S.lang !== 'ja' ? `<div><dt>${t('jaName')}</dt><dd lang="ja">${esc(x.title.ja)}</dd></div>` : ''}
       ${fact('note', x.note)}</dl>${credit(ph)}
