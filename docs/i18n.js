@@ -49,6 +49,7 @@ const W = {
   maptab: ['地圖', '地図', 'Map'],
   nightsN: ['住 {n} 晚', '{n}泊', '{n} night(s)'],
   details: ['看詳細', '詳しく見る', 'Details'],
+  photoFrom: ['照片：{n}', '写真：{n}', 'Photo: {n}'],
   photoBy: ['照片：{n}，Wikimedia Commons', '写真：{n}、Wikimedia Commons', 'Photo: {n}, Wikimedia Commons'],
   fromPlace: ['從{n}出發', '{n}から', 'From {n}'],
   f_photo: ['照片連結', '写真のリンク', 'Photo link'],

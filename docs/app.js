@@ -49,7 +49,7 @@ const special = (l) => [PHOTO, GEO, VIA, SHORT].includes(l.label?.zh);
 const latLng = (url) => { const m = /[?&]q=(-?[\d.]+),(-?[\d.]+)/.exec(url); return m && { lat: +m[1], lng: +m[2] }; };
 const viasOf = (d) => d.items.flatMap((x) => x.links.filter((l) => l.label?.zh === VIA).map((l) => latLng(l.url)).filter(Boolean));
 const webLinks = (x) => x.links.filter((l) => !special(l));
-const photoOf = (x) => x.links.find((l) => l.label?.zh === PHOTO);
+const photoOf = (x) => x.links.filter((l) => l.label?.zh === PHOTO).pop(); // the newest wins
 function geoOf(x) {
   const g = x.links.find((l) => l.label?.zh === GEO);
   const m = g ? /[?&]q=(-?[\d.]+),(-?[\d.]+)/.exec(g.url) : /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(x.map);
@@ -59,7 +59,7 @@ const img = (url, alt = '', eager) => `<img src="${esc(url)}" alt="${esc(alt)}"$
 function credit(p) {
   if (!p?.label.en) return '';
   const f = /\/thumb\/.\/..\/([^/]+)\//.exec(p.url);
-  return `<p class="credit">${f ? `<a href="https://commons.wikimedia.org/wiki/File:${esc(f[1])}" target="_blank" rel="noopener noreferrer">${esc(t('photoBy', p.label.en))}</a>` : esc(t('photoBy', p.label.en))}</p>`;
+  return `<p class="credit">${f ? `<a href="https://commons.wikimedia.org/wiki/File:${esc(f[1])}" target="_blank" rel="noopener noreferrer">${esc(t('photoBy', p.label.en))}</a>` : esc(t('photoFrom', p.label.en))}</p>`;
 }
 const dayPhoto = (d) => { const has = d.items.filter(photoOf), best = has.find((x) => x.kind === 'sight') || has.find((x) => x.kind !== 'stay') || has[0]; return best && photoOf(best); };
 // Google Maps, embedded. Names come first: given coordinates, Google labels the stop after whatever is next door.
