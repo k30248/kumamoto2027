@@ -1,0 +1,10 @@
+{
+  "name": "kumamoto2027",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build-gs.mjs",
+    "test": "npm run build && node --test test/*.test.js",
+    "dev": "npm run build && node scripts/dev.mjs"
+  }
+}

@@ -1,0 +1,7 @@
+node_modules/
+.wrangler/
+.dev.vars
+# This repository is public. Itineraries and booking details never go in it.
+private/
+*.trip.json
+*.xlsx
