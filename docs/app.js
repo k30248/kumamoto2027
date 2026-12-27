@@ -172,21 +172,6 @@ function stopsOn(i) {
 const wholeTrip = () => S.trip.days.map((d, i) => { const st = staysOn(S.trip, i); return st.chosen[0] || st.options[0]; }).filter((x, i, a) => x && spot(x) && x !== a[i - 1]);
 const letter = (n) => String.fromCharCode(65 + n);
 
-/* Google's free map cannot letter its stops, and re-centres itself when it draws a route. So Google supplies
-   the plain map at an exact centre and zoom, and the road (from OSRM) and our letters are drawn over it. */
-const px = ({ lat, lng }, z) => { const n = 256 * 2 ** z, r = (lat * Math.PI) / 180; return [((lng + 180) / 360) * n, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n]; };
-const unpx = ([x, y], z) => { const n = 256 * 2 ** z; return { lng: (x / n) * 360 - 180, lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI }; };
-let view = null;
-function fitView(pts, w, h) {
-  if (!pts.length) return null;
-  const top = 70, side = 44; // room for Google's own box
-  for (let z = 16; z > 4; z--) {
-    const p = pts.map((g) => px(g, z)), xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
-    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    if (x1 - x0 <= w - side * 2 && y1 - y0 <= h - top - side) return { z, ...unpx([(x0 + x1) / 2, (y0 + y1) / 2 - (top - side) / 2], z) };
-  }
-  return { z: 5, ...pts[0] };
-}
 function mapStops() {
   const k = S.mapDay ?? -1, stops = k < 0 ? wholeTrip() : stopsOn(k), days = S.trip.days, path = [];
   const dayAt = (x) => days.findIndex((d) => d.items.includes(x));
@@ -214,46 +199,71 @@ async function findRoad(path, detail) {
   while (i < line.length) { lat += next(); lng += next(); out.push({ lat: lat / 1e5, lng: lng / 1e5 }); }
   return (roads[key] = out);
 }
-async function showMap(fresh) {
-  if (!document.querySelector('#gmap .drag')) return;
-  const { stops, path } = mapStops(), day = S.mapDay, road = await findRoad(path, (S.mapDay ?? -1) < 0 ? 'simplified' : 'full');
-  const box = document.getElementById('gmap'); if (!box?.querySelector('.drag') || day !== S.mapDay) return;
-  const w = box.clientWidth, h = box.clientHeight, pins = stops.map((x, n) => ({ n, g: geoOf(x) })).filter((p) => p.g);
-  if (fresh || !view) view = fitView([...pins.map((p) => p.g), ...road], w, h);
-  if (!view) return;
-  const layer = document.createElement('div'); layer.className = 'layer';
-  const [cx, cy] = px(view, view.z), on = (g) => { const [x, y] = px(g, view.z); return [x - cx + w / 2, y - cy + h / 2]; };
-  const line = road.map((g) => on(g).map((v) => v.toFixed(1)).join(',')).join(' '), marks = [];
-  for (const p of pins) { // stops too close to tell apart share one label
-    const [x, y] = on(p.g), near = marks.find((m) => Math.hypot(m.x - x, m.y - y) < 30);
-    if (near) near.l.push(letter(p.n)); else marks.push({ x, y, l: [letter(p.n)] });
+/* One interactive map, kept between visits to the tab. The road and the letters are part of it, so they move with it. */
+let mapper = null;
+function openMapper() {
+  return (mapper ||= (async () => {
+    const [gl, { mapStyle }] = await Promise.all([import('./vendor/maplibre.js'), import('./mapstyle.js')]);
+    document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'vendor/maplibre.css' }));
+    gl.setWorkerUrl(new URL('vendor/maplibre-worker.js', document.baseURI).href);
+    const el = Object.assign(document.createElement('div'), { className: 'canvas' });
+    const style = (lang) => { const s = mapStyle(lang); s.sources.trip = { type: 'geojson', data: line([]) }; return s; };
+    const map = new gl.Map({ container: el, style: style(S.lang), center: [130.3, 33], zoom: 7, minZoom: 5, maxZoom: 18, attributionControl: false, dragRotate: false, pitchWithRotate: false, touchPitch: false, fadeDuration: 150 });
+    map.touchZoomRotate.disableRotation(); map.keyboard.disableRotation();
+    map.addControl(new gl.AttributionControl({ compact: true, customAttribution: 'OSRM' }), 'bottom-left');
+    const M = { gl, map, el, style, lang: S.lang, pins: [], marks: [], road: [], sign: '' };
+    M.put = () => map.getSource('trip')?.setData(line(M.road));
+    map.on('style.load', M.put); map.on('zoom', () => letters(M));
+    return M;
+  })().catch((e) => { mapper = null; throw e; }));
+}
+const line = (road) => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: road.map((g) => [g.lng, g.lat]) } });
+const around = (M, pts) => pts.reduce((b, g) => b.extend([g.lng, g.lat]), new M.gl.LngLatBounds());
+function letters(M) { // stops too close to tell apart share one label; tapping it zooms in until they part
+  const groups = [];
+  for (const p of M.pins) {
+    const at = M.map.project([p.g.lng, p.g.lat]), near = groups.find((m) => Math.hypot(m.at.x - at.x, m.at.y - at.y) < 34);
+    if (near) near.l.push(p); else groups.push({ at, l: [p] });
   }
-  layer.innerHTML = frame(`ll=${view.lat.toFixed(6)},${view.lng.toFixed(6)}&z=${view.z}`, t('maptab')).replace('loading="lazy"', '')
-    + (line ? `<svg class="road-line" aria-hidden="true"><polyline points="${line}"/><polyline points="${line}"/></svg>` : '')
-    + marks.map((m) => `<b class="letter" style="left:${m.x.toFixed(1)}px;top:${m.y.toFixed(1)}px">${m.l.join(' ')}</b>`).join('');
-  const old = [...box.querySelectorAll('.layer')];
-  box.prepend(layer);
-  const done = () => old.forEach((e) => e.remove());
-  layer.querySelector('iframe').addEventListener('load', () => setTimeout(done, 500)); setTimeout(done, 5000);
+  const sign = groups.map((m) => m.l.map((p) => p.x.id).join()).join('/'); if (sign === M.sign) return;
+  M.sign = sign; M.marks.forEach((m) => m.remove());
+  M.marks = groups.map(({ l }) => {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'letter', textContent: l.map((p) => letter(p.n)).join(' ') });
+    b.setAttribute('aria-label', l.map((p) => `${letter(p.n)} ${tx(p.x.title)}`).join('、'));
+    b.onclick = () => {
+      const apart = l.some((p) => Math.abs(p.g.lat - l[0].g.lat) + Math.abs(p.g.lng - l[0].g.lng) > 2e-4);
+      if (l.length > 1 && apart) M.map.fitBounds(around(M, l.map((p) => p.g)), { padding: 70, maxZoom: 17 }); else ACT.item(l[0].x.id);
+    };
+    const mid = (k) => l.reduce((a, p) => a + p.g[k], 0) / l.length;
+    return new M.gl.Marker({ element: b }).setLngLat([mid('lng'), mid('lat')]).addTo(M.map);
+  });
 }
-function moveMap(dx, dy, dz = 0) {
-  if (!view) return;
-  const [x, y] = px(view, view.z), c = unpx([x - dx, y - dy], view.z);
-  view = { ...c, z: Math.min(18, Math.max(6, view.z + dz)) }; showMap();
+async function showMap() {
+  const hole = document.getElementById('gmap'); if (!hole?.querySelector('.zoom')) return;
+  const day = S.mapDay, { stops, path } = mapStops(), here = () => hole.isConnected && day === S.mapDay;
+  let M; try { M = await openMapper(); } catch { // a phone that cannot draw the map gets Google's own
+    if (here()) { const at = stops.map(spot).map(encodeURIComponent); hole.innerHTML = frame(at.length > 1 ? `saddr=${at[0]}&daddr=${at.slice(1).join('+to:')}&dirflg=d` : `q=${at[0]}`, t('maptab')); }
+    return;
+  }
+  if (!here()) return;
+  hole.prepend(M.el); M.map.resize();
+  const key = `${day}/${path.map((g) => g.lat + ',' + g.lng).join()}`, moved = key !== M.key;
+  M.pins = stops.map((x, n) => ({ x, n, g: geoOf(x) })).filter((p) => p.g); M.sign = '';
+  if (M.lang !== S.lang) { M.lang = S.lang; M.map.setStyle(M.style(S.lang), { diff: false }); M.key = ''; }
+  M.fit = (animate) => { const pts = [...M.pins.map((p) => p.g), ...M.road]; if (pts.length) M.map.fitBounds(around(M, pts), { padding: { top: 44, bottom: 56, left: 44, right: 44 }, maxZoom: 15, animate, duration: 700 }); };
+  if (moved) { M.road = []; M.put(); M.fit(false); }
+  letters(M);
+  const road = await findRoad(path, (day ?? -1) < 0 ? 'simplified' : 'full'); if (!here()) return;
+  M.road = road; M.key = key;
+  M.put();
+  if (moved) M.fit(true);
 }
-let grab = null;
-addEventListener('pointerdown', (e) => { if (e.target.className === 'drag') { grab = { x: e.clientX, y: e.clientY }; e.target.setPointerCapture(e.pointerId); } });
-const slide = (x, y) => document.querySelectorAll('.layer').forEach((l) => { l.style.transform = x || y ? `translate(${x}px,${y}px)` : ''; });
-addEventListener('pointermove', (e) => { if (grab) slide(e.clientX - grab.x, e.clientY - grab.y); });
-addEventListener('pointerup', (e) => { if (!grab) return; const dx = e.clientX - grab.x, dy = e.clientY - grab.y; grab = null; if (Math.hypot(dx, dy) > 6) moveMap(dx, dy); else slide(0, 0); });
-addEventListener('pointercancel', () => { grab = null; slide(0, 0); });
-addEventListener('resize', () => { if (S.nav.v === 'map') showMap(true); });
 
 function mapPage() {
   const k = S.mapDay ?? -1, stops = k < 0 ? wholeTrip() : stopsOn(k), at = stops.map(spot).map(encodeURIComponent);
   const open = at.length > 1 ? `https://www.google.com/maps/dir/?api=1&origin=${at[0]}&destination=${at[at.length - 1]}${at.length > 2 ? `&waypoints=${at.slice(1, -1).join('%7C')}` : ''}&travelmode=driving` : at.length ? `https://www.google.com/maps/search/?api=1&query=${at[0]}` : '';
   return `<div class="mapwrap"><div class="chips" role="group">${[-1, ...S.trip.days.keys()].map((n) => `<button type="button" data-act="mapday" data-arg="${n}" aria-pressed="${k === n}">${n < 0 ? t('wholeTrip') : esc(`${parts(S.trip.days[n].date).m}/${parts(S.trip.days[n].date).d}`)}</button>`).join('')}</div>
-    <div class="gmap" id="gmap">${at.length ? `<div class="drag"></div><div class="zoom"><button type="button" data-act="zoom" data-arg="1" aria-label="${t('zoomIn')}">${ic('plus')}</button><button type="button" data-act="zoom" data-arg="-1" aria-label="${t('zoomOut')}">${ic('minus')}</button><button type="button" data-act="zoom" data-arg="0" aria-label="${t('all')}">${ic('fit')}</button></div><small class="osm">© OpenStreetMap, OSRM</small>` : `<p class="center">${t('nothing')}</p>`}</div>
+    <div class="gmap" id="gmap">${at.length ? `<div class="zoom"><button type="button" data-act="zoom" data-arg="1" aria-label="${t('zoomIn')}">${ic('plus')}</button><button type="button" data-act="zoom" data-arg="-1" aria-label="${t('zoomOut')}">${ic('minus')}</button><button type="button" data-act="zoom" data-arg="0" aria-label="${t('all')}">${ic('fit')}</button></div>` : `<p class="center">${t('nothing')}</p>`}</div>
     <ol class="stops">${open ? `<li>${pill(open, t('openGoogle'), 'route', 'main')}</li>` : ''}${stops.map((x, n) => `<li><button type="button" data-act="item" data-arg="${x.id}"><span class="pic">${photoOf(x) ? img(photoOf(x).url) : badge(x.kind)}<b class="letter">${letter(n)}</b></span><span>${esc(tx(x.title))}</span></button></li>`).join('')}</ol></div>`;
 }
 
@@ -387,7 +397,7 @@ function draw({ top = false } = {}) {
     <main tabindex="-1" class="v-${live ? v : 'plain'}">${body}</main>${live && !editing ? `<nav class="tabs"><div>${TABS.map(([k, w, i]) => `<button type="button" data-act="tab" data-arg="${k}"${tab === k ? ' aria-current="page"' : ''}>${ic(tab === k ? i + 'On' : i)}${t(w)}</button>`).join('')}</div></nav>` : ''}`;
   if (live) document.title = tx(S.trip.title) || document.title;
   syncKind();
-  if (live && v === 'map') showMap(true);
+  if (live && v === 'map') showMap();
   if (top) app.querySelector('main').focus({ preventScroll: true });
   scrollTo(0, top ? 0 : y);
 }
@@ -547,7 +557,7 @@ const ACT = {
     go({ v: a });
   },
   day(a) { go({ v: 'day', d: +a }); },
-  zoom(a) { if (+a) moveMap(0, 0, +a); else showMap(true); },
+  async zoom(a) { const M = await openMapper().catch(() => null); if (!M) return; if (+a) M.map.zoomTo(M.map.getZoom() + +a); else M.fit(true); },
   mapday(a) { S.mapDay = +a; draw(); },
   todo() { S.filter = 'todo'; go({ v: 'book' }); },
   filter(a) { S.filter = a; draw(); },

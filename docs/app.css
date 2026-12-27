@@ -162,17 +162,11 @@ iframe{display:block;width:100%;height:100%;border:0;background:#e8eaed}
 .stops img{width:56px;height:56px;border-radius:8px;object-fit:cover;flex:none}.stops b{color:var(--blue)}
 .stops span:last-child{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .gmap{overflow:hidden;background:#e8eaed}
-.layer{position:absolute;inset:0}.layer:not(:first-child){z-index:1}
 .letter{display:grid;place-items:center;min-width:34px;height:34px;padding:0 9px;border-radius:17px;background:var(--blue);border:3px solid #fff;color:#fff;font-size:17px;font-weight:800;line-height:1;white-space:nowrap}
-.layer .letter{position:absolute;transform:translate(-50%,-50%);box-shadow:0 2px 6px rgba(0,0,0,.45)}
-.drag{position:absolute;inset:0 0 20px;z-index:2;touch-action:none;cursor:grab}
 .zoom{position:absolute;right:10px;bottom:30px;z-index:3;display:grid;border-radius:10px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,.35)}
 .zoom button{width:48px;height:48px;display:grid;place-items:center;border:0;border-bottom:1px solid var(--line);background:#fff;color:var(--ink)}
 .stops .pic{position:relative;flex:none}.stops .pic .ico{width:56px;height:56px;border-radius:8px}
 .stops .letter{position:absolute;left:-4px;top:-4px;min-width:28px;height:28px;padding:0;font-size:15px;border-width:2px;color:#fff}
-.layer .road-line{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke-linejoin:round;stroke-linecap:round}
-.road-line polyline{stroke:#fff;stroke-width:9}.road-line polyline+polyline{stroke:#1a5fd6;stroke-width:5}
-.osm{position:absolute;right:0;top:0;z-index:2;padding:1px 6px;background:rgba(255,255,255,.8);color:#444;font-size:11px}
 .glance{position:absolute;top:14px;right:12px;max-width:min(9.5rem,calc(100% - 110px));display:grid;gap:.1rem;padding:6px 10px;border-radius:8px;background:rgba(4,12,26,.62);font-size:.76rem;font-weight:600;line-height:1.35}
 .glance>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Menu */
@@ -204,3 +198,7 @@ iframe{display:block;width:100%;height:100%;border:0;background:#e8eaed}
 .days .shade{background:linear-gradient(to top,rgba(4,12,26,.86) 0,rgba(4,12,26,.6) 26%,rgba(4,12,26,0) 54%),linear-gradient(150deg,rgba(4,12,26,.68) 0,rgba(4,12,26,.4) 26%,rgba(4,12,26,0) 50%)}
 .days .road-art{padding-left:30%}
 .days .glance{max-width:min(9.5rem,calc(100% - 160px))}
+.gmap .canvas{position:absolute;inset:0}
+.canvas .letter{cursor:pointer;font-family:inherit;box-shadow:0 2px 6px rgba(0,0,0,.45);z-index:1}
+.canvas .maplibregl-ctrl-attrib{font-size:11px}
+.gmap .canvas details{margin:0 0 6px 6px}.canvas summary{min-height:0}
