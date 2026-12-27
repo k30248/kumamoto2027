@@ -44,8 +44,8 @@ const tag = (x) => (x.status === 'na' ? '' : `<span class="tag ${x.status}-t">${
 
 // A photo and a map position travel with an item as two specially named links,
 // so the Google script did not have to change to carry them.
-const PHOTO = '[photo]', GEO = '[geo]', VIA = '[via]'; // via: a point the road must pass, such as a ferry
-const special = (l) => [PHOTO, GEO, VIA].includes(l.label?.zh);
+const PHOTO = '[photo]', GEO = '[geo]', VIA = '[via]', SHORT = '[short]'; // via: a point the road must pass, such as a ferry
+const special = (l) => [PHOTO, GEO, VIA, SHORT].includes(l.label?.zh);
 const latLng = (url) => { const m = /[?&]q=(-?[\d.]+),(-?[\d.]+)/.exec(url); return m && { lat: +m[1], lng: +m[2] }; };
 const viasOf = (d) => d.items.flatMap((x) => x.links.filter((l) => l.label?.zh === VIA).map((l) => latLng(l.url)).filter(Boolean));
 const webLinks = (x) => x.links.filter((l) => !special(l));
@@ -84,11 +84,15 @@ function rowOf(x, { day, number } = {}) {
     ${number && x.resv ? `<span class="num">${esc(x.resv)}</span>` : ''}${tag(x)}</span><span class="go">${ic('go')}</span></button>`;
 }
 
-// The day at a glance, in the corner of its card. The hotel is already named at the bottom.
+// The day at a glance, in the corner of its card: a word or two per stop ("zh|ja|en"), no times, hotels or drives.
+function short(x) {
+  const [zh, ja, en] = (x.links.find((l) => l.label?.zh === SHORT)?.label.en || '').split('|');
+  return zh ? tx({ zh, ja, en }) : tx(x.title);
+}
 function mini(d) {
-  const all = d.items.filter((x) => x.kind !== 'stay'), rows = all.length > 5 ? all.slice(0, 4) : all;
+  const all = d.items.filter((x) => x.kind !== 'stay' && x.kind !== 'move').map(short), rows = all.length > 5 ? all.slice(0, 4) : all;
   if (!all.length) return '';
-  return `<span class="glance">${rows.map((x) => `<span>${x.time ? `<b>${esc(x.time)}</b>` : ''}<span>${esc(tx(x.title))}</span></span>`).join('')}${all.length > rows.length ? `<span class="rest">+${all.length - rows.length}</span>` : ''}</span>`;
+  return `<span class="glance">${rows.map((x) => `<span>${esc(x)}</span>`).join('')}${all.length > rows.length ? `<span>+${all.length - rows.length}</span>` : ''}</span>`;
 }
 
 function home() {
@@ -486,7 +490,8 @@ function readItem(form) {
   if (photo && photo !== was?.url && !safeUrl(photo)) throw { code: 'bad_url' };
   if (photo) links.push(photo === was?.url ? was : { url: safeUrl(photo), label: { zh: PHOTO } });
   const geo = old.links.find((l) => l.label?.zh === GEO);
-  links.push(...old.links.filter((l) => l.label?.zh === VIA));
+  const renamed = ['zh', 'ja', 'en'].some((l) => g(l).trim() !== (old.title?.[l] || '')); // a new name needs a new short name
+  links.push(...old.links.filter((l) => l.label?.zh === VIA || (l.label?.zh === SHORT && !renamed)));
   if (geo && g('map').trim() === old.map) links.push(geo); // a changed place no longer matches its pin
   return { ...old, kind: g('kind'), title: { zh: g('zh'), ja: g('ja'), en: g('en') }, time: g('time'), end: g('end'), nights: +g('nights') || 1,
     status: g('status'), resv: g('resv'), resvName: g('resvName'), phone: g('phone'), map: g('map'), note: g('note'), links };
