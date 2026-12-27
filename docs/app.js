@@ -144,7 +144,7 @@ function sightsPage() {
 
 function hotelCard(x, { choice } = {}) {
   const p = photoOf(x), map = mapUrl(x.map), web = webLinks(x)[0];
-  return `<article class="hotel">${p ? `<button type="button" class="pic" data-act="item" data-arg="${x.id}" aria-label="${esc(tx(x.title))}">${img(p.url)}</button>` : spot(x) ? `<div class="pic">${placeMap(x)}</div>` : ''}
+  return `<article class="hotel">${p || spot(x) ? `<div class="pics">${p ? `<button type="button" class="pic" data-act="item" data-arg="${x.id}" aria-label="${esc(tx(x.title))}">${img(p.url)}</button>` : ''}${spot(x) ? `<div class="pic">${placeMap(x)}</div>` : ''}</div>` : ''}
     <button type="button" class="name" data-act="item" data-arg="${x.id}"><h3>${esc(tx(x.title))}</h3>${ic('go')}</button>${x.title.ja && x.title.ja !== tx(x.title) ? `<p lang="ja">${esc(x.title.ja)}</p>` : ''}${x.resv ? `<p class="num">${esc(x.resv)}</p>` : ''}${x.status === 'done' ? tag(x) : ''}
     <div class="pills">${map ? pill(map, t('maptab'), 'map') : ''}${web ? pill(web.url, t('website'), 'web') : ''}${choice && canEdit() ? btn('choose', t('pickThis'), { arg: x.id, cls: 'pill main', icon: 'ok' }) : ''}</div></article>`;
 }
@@ -270,9 +270,9 @@ function mapPage() {
 }
 
 function stays({ chosen, options }) {
-  const opt = (x) => `<div class="opt">${rowOf(x)}${canEdit() ? btn('choose', t('pickThis'), { arg: x.id, cls: 'pill', icon: 'ok' }) : ''}</div>`;
+  const opt = (x) => `<div class="opt">${stopRow(x)}${canEdit() ? btn('choose', t('pickThis'), { arg: x.id, cls: 'pill', icon: 'ok' }) : ''}</div>`;
   if (!chosen.length) return `<div class="options"><p>${t('pickHotel', options.length)}</p>${options.map(opt).join('')}</div>`;
-  return chosen.map((x) => rowOf(x)).join('')
+  return chosen.map((x) => stopRow(x)).join('')
     + (options.length && !S.trip.locked ? `<details><summary>${t('others')}</summary>${options.map(opt).join('')}</details>` : '');
 }
 
@@ -300,7 +300,7 @@ function itemPage() {
     <div class="pills">${map ? pill(map, t('openMap'), 'map', 'main') : ''}${tel ? pill('tel:' + tel, t('call'), 'call') : ''}
       ${webLinks(x).map((l) => pill(l.url, tx(l.label) || t('website'), 'web')).join('')}
       ${x.kind === 'stay' && canEdit() ? (x.chosen ? (day.items.filter((y) => y.kind === 'stay').length > 1 ? btn('unchoose', t('unpick'), { arg: x.id, cls: 'pill' }) : '') : btn('choose', t('pickThis'), { arg: x.id, cls: 'pill', icon: 'ok' })) : ''}</div>
-    ${!ph && spot(x) ? `<div class="gmap small">${placeMap(x)}</div>` : ''}
+    ${(!ph || x.kind === 'stay') && spot(x) ? `<div class="gmap small">${placeMap(x)}</div>` : ''}
     <dl class="facts">
       ${books ? `<div class="big"><div><dt>${t('resv')}</dt><dd>${x.resv ? `<b>${esc(x.resv)}</b>` : `<span class="none">${t('noResv')}</span>`}</dd></div>${x.resv ? `<button type="button" class="mini" data-act="copy" data-arg="${esc(x.resv)}">${t('copy')}</button>` : ''}</div>` : ''}
       ${fact('resvName', x.resvName)}${fact('phone', x.phone)}

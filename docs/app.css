@@ -58,8 +58,9 @@ img.gone{visibility:hidden}
 .hotel{border:1px solid var(--line);border-radius:14px;overflow:hidden;padding:0 14px 14px;margin-bottom:16px;display:grid;gap:8px;justify-items:start}
 .hotel>*{max-width:100%}.hotel .btn,.hotel .pair{width:100%}.hotel .pair .btn{padding:8px;font-size:1rem}
 .hotel h3{font-size:1.25rem;line-height:1.3}.hotel p[lang]{color:var(--soft)}
-.hotel .pic{position:relative;display:block;width:calc(100% + 28px);max-width:none;margin:0 -14px 4px;height:12rem;padding:0;border:0;background:var(--deep);overflow:hidden}
-.hotel .pic>img{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+.hotel .pics{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:2px;width:calc(100% + 28px);max-width:none;margin:0 -14px 8px;height:12rem}
+.hotel .pic{position:relative;display:block;min-width:0;height:100%;padding:0;border:0;background:var(--deep);overflow:hidden}
+.hotel .pic>img{width:100%;height:100%;object-fit:cover;object-position:50% 50%}
 /* Map */
 .v-map{padding:0}
 .mapwrap{position:fixed;inset:0 0 calc(64px + env(safe-area-inset-bottom));max-width:40rem;margin:auto;display:flex;flex-direction:column}
@@ -151,8 +152,8 @@ h2.sec{gap:.6rem;align-items:center}h2.sec .ico{width:36px;height:36px}h2.sec .i
 .pills{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
 .btn.pill{width:auto;min-height:44px;padding:4px 16px;border-width:1.5px;border-color:var(--line);border-radius:22px;font-size:.92rem;gap:.4rem;color:var(--ink)}
 .btn.pill svg{color:var(--blue)}.btn.pill.main{border-color:var(--blue);color:#fff}.btn.pill.main svg{color:#fff}
-.opt .btn.pill{margin-left:56px}
-.hotel{gap:4px}.hotel .btn{width:auto}.hotel .pic{height:13rem;margin-bottom:8px}
+.opt .btn.pill{margin-left:72px}
+.hotel{gap:4px}.hotel .btn{width:auto}
 .name{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border:0;background:none;text-align:left}.name svg{color:var(--blue)}
 iframe{display:block;width:100%;height:100%;border:0;background:#e8eaed}
 .gmap{position:relative;flex:1;min-height:0}.gmap.small{height:15rem;border-radius:14px;overflow:hidden;margin:16px 0}
