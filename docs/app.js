@@ -71,8 +71,7 @@ const blank = (d) => `<span class="road-art">${ic(d?.items.some((x) => x.kind ==
 const plate = (date) => { const p = parts(date); return `<span class="date">${p.m}/${p.d}<small>${p.w}</small></span>`; };
 /** A big photo card. */
 function photoCard(x, day) {
-  return `<button type="button" class="card" data-act="item" data-arg="${x.id}">${img(photoOf(x).url)}<span class="shade">${day ? plate(day.date) : ''}<span class="on">
-    ${timeText(x) && !day ? `<span class="t">${esc(timeText(x))}</span>` : ''}<span class="big">${esc(tx(x.title))}</span></span></span></button>`;
+  return `<button type="button" class="card" data-act="item" data-arg="${x.id}">${img(photoOf(x).url)}<span class="shade">${plate(day.date)}<span class="on"><span class="big">${esc(tx(x.title))}</span></span></span></button>`;
 }
 
 /* ---------- pages ---------- */
@@ -111,6 +110,13 @@ function home() {
     }).join('')}</ol>`;
 }
 
+// One stop on a day's timeline: time, small picture, name. The time column goes when no stop that day has a time.
+function stopRow(x, timed) {
+  const p = photoOf(x);
+  return `<button type="button" class="row stop${timed ? ' timed' : ''}" data-act="item" data-arg="${x.id}">
+    ${timed ? `<span class="at">${x.time ? `${esc(x.time)}${x.end ? `<small>${esc(x.end)}</small>` : ''}` : '<i></i>'}</span>` : ''}
+    <span class="thumb k-${x.kind}">${ic(x.kind)}${p ? img(p.url) : ''}</span><span><span class="n">${esc(tx(x.title))}</span>${tag(x)}</span><span class="go">${ic('go')}</span></button>`;
+}
 function dayPage() {
   const T = S.trip, i = S.nav.d, d = T.days[i], st = staysOn(T, i), p = dayPhoto(d);
   const plans = d.items.filter((x) => x.kind !== 'stay');
@@ -118,7 +124,7 @@ function dayPage() {
   return `<section class="hero">${p ? img(p.url, '', true) : blank(d)}<div class="shade"><div class="on"><p>${esc(dateText(d.date))}</p><h1>${esc(tx(d.to))}</h1>
       ${same && !d.km ? '' : `<p>${same ? '' : esc(t('fromPlace', tx(d.from)))} ${d.km ? `<b>${esc(d.km)}</b>` : ''}</p>`}</div></div></section>
     <nav class="strip" aria-label="${t('daily')}" style="grid-template-columns:repeat(${Math.min(7, T.days.length)},1fr)">${T.days.map((x, k) => { const q = parts(x.date); return `<button type="button" data-act="day" data-arg="${k}"${k === i ? ' aria-current="date"' : ''} aria-label="${esc(dateText(x.date))}">${q.d}<small>${q.w}</small></button>`; }).join('')}</nav>
-    <div class="plan">${plans.map((x) => (photoOf(x) ? photoCard(x) : rowOf(x))).join('') || `<p class="center">${t('nothing')}</p>`}</div>
+    <div class="plan">${plans.map((x) => stopRow(x, plans.some((y) => y.time))).join('') || `<p class="center">${t('nothing')}</p>`}</div>
     ${canEdit() ? `<div class="stack">${btn('add', t('addItem'), { icon: 'plus', arg: d.id })}</div>` : ''}
     ${st.chosen.length || st.options.length ? `<h2 class="sec">${badge('stay')}${t('tonight')}</h2>${stays(st)}` : ''}
     <div class="stack"><div class="pair">
