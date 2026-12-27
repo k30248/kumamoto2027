@@ -10,7 +10,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
 a{color:var(--blue)}
 :focus-visible{outline:4px solid var(--yellow);outline-offset:2px;box-shadow:0 0 0 2px var(--ink)}
-svg{width:1.4em;height:1.4em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+svg:not(.leaflet-zoom-animated){width:1.4em;height:1.4em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #app{max-width:40rem;margin:auto;min-height:100vh;padding-bottom:calc(5.2rem + env(safe-area-inset-bottom))}
 main{padding:0 16px 1.5rem}main:focus{outline:0;box-shadow:none}
 
@@ -157,3 +157,4 @@ fieldset{border:0;margin:0 0 18px;padding:0}
 .leaflet-marker-icon.mk{display:grid;line-height:1}
 .leaflet-container .leaflet-control-attribution{font-size:11px}
 .leaflet-touch .leaflet-bar a,.leaflet-bar a{width:46px!important;height:46px!important;line-height:44px!important;font-size:26px!important}
+.chips{scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
