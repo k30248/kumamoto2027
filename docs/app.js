@@ -151,14 +151,63 @@ function stopsOn(i) {
 }
 /** One stop for each night, for the whole-trip map. */
 const wholeTrip = () => S.trip.days.map((d, i) => { const st = staysOn(S.trip, i); return st.chosen[0] || st.options[0]; }).filter((x, i, a) => x && spot(x) && x !== a[i - 1]);
+const letter = (n) => String.fromCharCode(65 + n);
+
+/* Google's free map cannot letter its stops. So the map is asked for an exact centre and zoom, and our
+   letters are laid over it at the matching pixels. Moving or zooming asks for a new map, then swaps it in. */
+const px = ({ lat, lng }, z) => { const n = 256 * 2 ** z, r = (lat * Math.PI) / 180; return [((lng + 180) / 360) * n, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n]; };
+const unpx = ([x, y], z) => { const n = 256 * 2 ** z; return { lng: (x / n) * 360 - 180, lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI }; };
+let view = null;
+function fitView(pts, w, h) {
+  if (!pts.length) return null;
+  const top = 100, side = 44; // room for Google's own box
+  for (let z = 16; z > 4; z--) {
+    const p = pts.map((g) => px(g, z)), xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+    const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    if ((x1 - x0) * 1.12 <= w - side * 2 && (y1 - y0) * 1.12 <= h - top - side) return { z, ...unpx([(x0 + x1) / 2, (y0 + y1) / 2 - (top - side) / 2], z) };
+  }
+  return { z: 5, ...pts[0] };
+}
+function showMap(fresh) {
+  const box = document.getElementById('gmap'); if (!box?.querySelector('.drag')) return;
+  const k = S.mapDay ?? -1, stops = k < 0 ? wholeTrip() : stopsOn(k), at = stops.map((x) => encodeURIComponent(spot(x)));
+  const w = box.clientWidth, h = box.clientHeight, pins = stops.map((x, n) => ({ n, g: geoOf(x) })).filter((p) => p.g);
+  if (fresh || !view) view = fitView(pins.map((p) => p.g), w, h);
+  const q = at.length === 1 ? `q=${at[0]}` : `saddr=${at[0]}&daddr=${at.slice(1).join('+to:')}&dirflg=d`;
+  const layer = document.createElement('div'); layer.className = 'layer';
+  layer.innerHTML = frame(q + (view ? `&ll=${view.lat.toFixed(6)},${view.lng.toFixed(6)}&z=${view.z}` : ''), t('maptab')).replace('loading="lazy"', '');
+  if (view) {
+    const [cx, cy] = px(view, view.z), marks = [];
+    for (const p of pins) { // stops too close to tell apart share one label
+      const [x, y] = px(p.g, view.z), at2 = [x - cx + w / 2, y - cy + h / 2], near = marks.find((m) => Math.hypot(m.x - at2[0], m.y - at2[1]) < 30);
+      if (near) near.l.push(letter(p.n)); else marks.push({ x: at2[0], y: at2[1], l: [letter(p.n)] });
+    }
+    layer.insertAdjacentHTML('beforeend', marks.map((m) => `<b class="letter" style="left:${m.x.toFixed(1)}px;top:${m.y.toFixed(1)}px">${m.l.join(' ')}</b>`).join(''));
+  }
+  const old = [...box.querySelectorAll('.layer')];
+  box.prepend(layer);
+  const done = () => old.forEach((e) => e.remove());
+  layer.querySelector('iframe').addEventListener('load', () => setTimeout(done, 500)); setTimeout(done, 5000);
+}
+function moveMap(dx, dy, dz = 0) {
+  if (!view) return;
+  const [x, y] = px(view, view.z), c = unpx([x - dx, y - dy], view.z);
+  view = { ...c, z: Math.min(18, Math.max(6, view.z + dz)) }; showMap();
+}
+let grab = null;
+addEventListener('pointerdown', (e) => { if (e.target.className === 'drag') { grab = { x: e.clientX, y: e.clientY }; e.target.setPointerCapture(e.pointerId); } });
+const slide = (x, y) => document.querySelectorAll('.layer').forEach((l) => { l.style.transform = x || y ? `translate(${x}px,${y}px)` : ''; });
+addEventListener('pointermove', (e) => { if (grab) slide(e.clientX - grab.x, e.clientY - grab.y); });
+addEventListener('pointerup', (e) => { if (!grab) return; const dx = e.clientX - grab.x, dy = e.clientY - grab.y; grab = null; if (Math.hypot(dx, dy) > 6) moveMap(dx, dy); else slide(0, 0); });
+addEventListener('pointercancel', () => { grab = null; slide(0, 0); });
+addEventListener('resize', () => { if (S.nav.v === 'map') showMap(true); });
+
 function mapPage() {
   const k = S.mapDay ?? -1, stops = k < 0 ? wholeTrip() : stopsOn(k), at = stops.map(spot).map(encodeURIComponent);
-  const title = t('maptab');
-  const map = !at.length ? `<p class="center">${t('nothing')}</p>` : at.length === 1 ? frame(`q=${at[0]}&z=14`, title) : frame(`saddr=${at[0]}&daddr=${at.slice(1).join('+to:')}&dirflg=d`, title);
   const open = at.length > 1 ? `https://www.google.com/maps/dir/?api=1&origin=${at[0]}&destination=${at[at.length - 1]}${at.length > 2 ? `&waypoints=${at.slice(1, -1).join('%7C')}` : ''}&travelmode=driving` : at.length ? `https://www.google.com/maps/search/?api=1&query=${at[0]}` : '';
   return `<div class="mapwrap"><div class="chips" role="group">${[-1, ...S.trip.days.keys()].map((n) => `<button type="button" data-act="mapday" data-arg="${n}" aria-pressed="${k === n}">${n < 0 ? t('wholeTrip') : esc(`${parts(S.trip.days[n].date).m}/${parts(S.trip.days[n].date).d}`)}</button>`).join('')}</div>
-    <div class="gmap">${map}</div>
-    <ol class="stops">${open ? `<li>${pill(open, t('openGoogle'), 'route', 'main')}</li>` : ''}${stops.map((x, n) => `<li><button type="button" data-act="item" data-arg="${x.id}">${photoOf(x) ? img(photoOf(x).url) : badge(x.kind)}<span><b>${String.fromCharCode(65 + n)}</b> ${esc(tx(x.title))}</span></button></li>`).join('')}</ol></div>`;
+    <div class="gmap" id="gmap">${at.length ? `<div class="drag"></div><div class="zoom"><button type="button" data-act="zoom" data-arg="1" aria-label="${t('zoomIn')}">${ic('plus')}</button><button type="button" data-act="zoom" data-arg="-1" aria-label="${t('zoomOut')}">${ic('minus')}</button><button type="button" data-act="zoom" data-arg="0" aria-label="${t('all')}">${ic('fit')}</button></div>` : `<p class="center">${t('nothing')}</p>`}</div>
+    <ol class="stops">${open ? `<li>${pill(open, t('openGoogle'), 'route', 'main')}</li>` : ''}${stops.map((x, n) => `<li><button type="button" data-act="item" data-arg="${x.id}"><span class="pic">${photoOf(x) ? img(photoOf(x).url) : badge(x.kind)}<b class="letter">${letter(n)}</b></span><span>${esc(tx(x.title))}</span></button></li>`).join('')}</ol></div>`;
 }
 
 function stays({ chosen, options }) {
@@ -293,6 +342,7 @@ function draw({ top = false } = {}) {
     <main tabindex="-1" class="v-${live ? v : 'plain'}">${body}</main>${live && !editing ? `<nav class="tabs"><div>${TABS.map(([k, w, i]) => `<button type="button" data-act="tab" data-arg="${k}"${tab === k ? ' aria-current="page"' : ''}>${ic(tab === k ? i + 'On' : i)}${t(w)}</button>`).join('')}</div></nav>` : ''}`;
   if (live) document.title = tx(S.trip.title) || document.title;
   syncKind();
+  if (live && v === 'map') showMap(true);
   if (top) app.querySelector('main').focus({ preventScroll: true });
   scrollTo(0, top ? 0 : y);
 }
@@ -446,6 +496,7 @@ const ACT = {
     go({ v: a });
   },
   day(a) { go({ v: 'day', d: +a }); },
+  zoom(a) { if (+a) moveMap(0, 0, +a); else showMap(true); },
   mapday(a) { S.mapDay = +a; draw(); },
   todo() { S.filter = 'todo'; go({ v: 'book' }); },
   filter(a) { S.filter = a; draw(); },
