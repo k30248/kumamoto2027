@@ -44,12 +44,24 @@ const tag = (x) => (x.status === 'na' ? '' : `<span class="tag ${x.status}-t">${
 
 // A photo and a map position travel with an item as two specially named links,
 // so the Google script did not have to change to carry them.
-const PHOTO = '[photo]', GEO = '[geo]', VIA = '[via]', SHORT = '[short]'; // via: a point the road must pass, such as a ferry
-const special = (l) => [PHOTO, GEO, VIA, SHORT].includes(l.label?.zh);
+const PHOTO = '[photo]', GEO = '[geo]', VIA = '[via]', SHORT = '[short]', BOOK = '[book]'; // via: a point the road must pass, such as a ferry
+const special = (l) => [PHOTO, GEO, VIA, SHORT, BOOK].includes(l.label?.zh);
 const latLng = (url) => { const m = /[?&]q=(-?[\d.]+),(-?[\d.]+)/.exec(url); return m && { lat: +m[1], lng: +m[2] }; };
 const viasOf = (d) => d.items.flatMap((x) => x.links.filter((l) => l.label?.zh === VIA).map((l) => latLng(l.url)).filter(Boolean));
 const webLinks = (x) => x.links.filter((l) => !special(l));
 const photoOf = (x) => x.links.filter((l) => l.label?.zh === PHOTO).pop(); // the newest wins
+// Head count and hotel rooms: { n: 'people', r: [{ who, type, num }] }, kept after the # of a link in the same way.
+function bookOf(x) {
+  try { return JSON.parse(decodeURIComponent(x.links.filter((l) => l.label?.zh === BOOK).pop().url.split('#')[1])); } catch { return {}; }
+}
+function bookLink({ n = '', r = [] }) {
+  const cut = (v, max) => String(v ?? '').trim().slice(0, max);
+  const rooms = r.slice(0, 5).map((o) => ({ who: cut(o?.who, 50), type: cut(o?.type, 30), num: cut(o?.num, 30) }));
+  while (rooms.length && !Object.values(rooms.at(-1)).some(Boolean)) rooms.pop();
+  if (!cut(n, 30) && !rooms.length) return [];
+  return [{ url: 'https://www.google.com/maps#' + JSON.stringify({ n: cut(n, 30), r: rooms }).replace(/[%#\s]/g, encodeURIComponent), label: { zh: BOOK } }];
+}
+const roomsOf = (x) => { const r = bookOf(x).r || []; return Array.from({ length: Math.max(3, r.length) }, (_, i) => r[i] || {}); };
 function geoOf(x) {
   const g = x.links.find((l) => l.label?.zh === GEO);
   const m = g ? /[?&]q=(-?[\d.]+),(-?[\d.]+)/.exec(g.url) : /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(x.map);
@@ -290,6 +302,8 @@ function bookings() {
 }
 
 const fact = (k, v) => (v ? `<div><dt>${t(k)}</dt><dd>${esc(v)}</dd></div>` : '');
+const dash = '<span class="none">–</span>'; // a spot still waiting to be filled in
+const spotFor = (k, v) => `<div><dt>${t(k)}</dt><dd>${v ? esc(v) : dash}</dd></div>`;
 function itemPage() {
   const at = find(S.nav.id);
   if (!at) return `${backBtn()}<p class="center">${t('e_gone')}</p>`;
@@ -303,8 +317,9 @@ function itemPage() {
       ${x.kind === 'stay' && canEdit() ? (x.chosen ? (day.items.filter((y) => y.kind === 'stay').length > 1 ? btn('unchoose', t('unpick'), { arg: x.id, cls: 'pill' }) : '') : btn('choose', t('pickThis'), { arg: x.id, cls: 'pill', icon: 'ok' })) : ''}</div>
     ${(!ph || x.kind === 'stay') && spot(x) ? `<div class="gmap small">${placeMap(x)}</div>` : ''}
     <dl class="facts">
-      ${books ? `<div class="big"><div><dt>${t('resv')}</dt><dd>${x.resv ? `<b>${esc(x.resv)}</b>` : `<span class="none">${t('noResv')}</span>`}</dd></div>${x.resv ? `<button type="button" class="mini" data-act="copy" data-arg="${esc(x.resv)}">${t('copy')}</button>` : ''}</div>` : ''}
-      ${fact('resvName', x.resvName)}${fact('phone', x.phone)}
+      ${books ? `<div class="big"><div><dt>${t('resv')}</dt><dd>${x.resv ? `<b>${esc(x.resv)}</b>` : dash}</dd></div>${x.resv ? `<button type="button" class="mini" data-act="copy" data-arg="${esc(x.resv)}">${t('copy')}</button>` : ''}</div>
+      <div class="two">${spotFor('resvName', x.resvName)}${spotFor('people', bookOf(x).n)}</div><div class="two">${spotFor('phone', x.phone)}${spotFor('resvPhoto', '')}</div>` : fact('resvName', x.resvName) + fact('phone', x.phone)}
+      ${x.kind === 'stay' ? `<div><table class="rooms"><thead><tr><th>${t('rooms')}</th><th>${t('r_who')}</th><th>${t('r_type')}</th><th>${t('r_num')}</th></tr></thead><tbody>${roomsOf(x).map((r, i) => `<tr><th>${i + 1}</th>${['who', 'type', 'num'].map((k) => `<td>${r[k] ? esc(r[k]) : dash}</td>`).join('')}</tr>`).join('')}</tbody></table></div>` : ''}
       ${x.title.ja && S.lang !== 'ja' ? `<div><dt>${t('jaName')}</dt><dd lang="ja">${esc(x.title.ja)}</dd></div>` : ''}
       ${fact('note', x.note)}</dl>${credit(ph)}
     ${canEdit() ? btn('edit', t('editThis'), { icon: 'edit', arg: x.id }) : ''}</article>`;
@@ -329,7 +344,9 @@ function editPage() {
     <fieldset><legend>${t('f_status')}</legend><div class="seg">${STATUSES.map((s) => `<label><input type="radio" name="status" value="${s}"${s === x.status ? ' checked' : ''}>${t(s)}</label>`).join('')}</div></fieldset>
     ${field('resv', 'resv', x.resv, { attrs: 'autocapitalize="characters" autocomplete="off"' })}
     ${field('resvName', 'resvName', x.resvName, { attrs: 'autocomplete="off"' })}
+    ${field('people', 'people', bookOf(x).n, { max: 30, attrs: 'autocomplete="off"' })}
     ${field('phone', 'phone', x.phone, { type: 'tel', max: 40, attrs: 'autocomplete="off"' })}
+    <div data-only="stay">${roomsOf(x).map((r, i) => `<fieldset class="linkset" data-room><legend>${t('roomN', i + 1)}</legend>${field('who' + i, 'r_who', r.who, { max: 50, attrs: 'autocomplete="off"' })}<div class="pair">${field('type' + i, 'r_type', r.type, { max: 30 })}${field('num' + i, 'r_num', r.num, { max: 30, attrs: 'autocomplete="off"' })}</div></fieldset>`).join('')}</div>
     ${field('map', 'f_map', x.map, { help: 'f_mapHelp', max: 1000 })}
     <div id="links">${(webLinks(x).length ? webLinks(x) : [{ url: '' }]).map(linkFields).join('')}</div>
     <div class="stack" style="margin-top:0">${btn('morelink', t('f_moreLink'), { icon: 'plus' })}</div>
@@ -367,14 +384,15 @@ function historyPage() {
 const setupPage = () => `<div class="page center"><h1>${t('setupT')}</h1><form id="setup" class="stack"><div id="err" role="alert"></div>
   <label class="field"><span>${t('setupPaste')}</span><textarea name="trip" rows="8"></textarea></label><button class="btn main">${t('setupGo')}</button></form></div>`;
 // Opened with ?update on the editing link: several changes at once, as
-// [{"id":"i5","resv":"A1","status":"done","addLinks":[{"url":"..."}]}]
+// [{"id":"i5","resv":"A1","status":"done","people":"6","rooms":[{"who":"..","type":"..","num":".."}],"addLinks":[{"url":"..."}]}]
 const updatePage = () => `<div class="page"><h1 style="margin-top:16px">${t('updateT')}</h1><form id="update"><div id="err" role="alert"></div>
   <label class="field"><span>JSON</span><textarea name="list" rows="8"></textarea></label><button class="btn main">${t('save')}</button></form>
   <ol class="log">${S.trip.days.flatMap((d) => d.items.map((x) => `<li>${esc(x.id)} ${esc(dateText(d.date))} ${esc(x.title.zh)}</li>`)).join('')}</ol></div>`;
 async function updateMany(list) {
-  const ops = list.map(({ id, addLinks = [], ...change }) => {
+  const ops = list.map(({ id, addLinks = [], people, rooms, ...change }) => {
     const at = find(id); if (!at) throw { code: 'gone' };
-    const links = [...(change.links || at.item.links), ...addLinks];
+    const had = bookOf(at.item), book = bookLink({ n: people ?? had.n, r: rooms ?? had.r });
+    const links = [...book, ...(change.links || at.item.links).filter((l) => l.label?.zh !== BOOK), ...addLinks];
     return { type: 'put', item: { ...at.item, ...change, title: { ...at.item.title, ...change.title }, links } };
   });
   for (const op of ops) await send(op);
@@ -509,6 +527,7 @@ function readItem(form) {
   const geo = old.links.find((l) => l.label?.zh === GEO);
   const renamed = ['zh', 'ja', 'en'].some((l) => g(l).trim() !== (old.title?.[l] || '')); // a new name needs a new short name
   links.push(...old.links.filter((l) => l.label?.zh === VIA || (l.label?.zh === SHORT && !renamed)));
+  links.unshift(...bookLink({ n: g('people'), r: g('kind') === 'stay' ? [...form.querySelectorAll('[data-room]')].map((_, i) => ({ who: g('who' + i), type: g('type' + i), num: g('num' + i) })) : [] }));
   if (geo && g('map').trim() === old.map) links.push(geo); // a changed place no longer matches its pin
   return { ...old, kind: g('kind'), title: { zh: g('zh'), ja: g('ja'), en: g('en') }, time: g('time'), end: g('end'), nights: +g('nights') || 1,
     status: g('status'), resv: g('resv'), resvName: g('resvName'), phone: g('phone'), map: g('map'), note: g('note'), links };

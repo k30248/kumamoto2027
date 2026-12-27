@@ -224,3 +224,10 @@ iframe{display:block;width:100%;height:100%;border:0;background:#e8eaed}
 .canvas .letter{cursor:pointer;font-family:inherit;box-shadow:0 2px 6px rgba(0,0,0,.45);z-index:1}
 .canvas .maplibregl-ctrl-attrib{font-size:11px}
 .gmap .canvas details{margin:0 0 6px 6px}.canvas summary{min-height:0}
+/* Booking details, two to a line, and the hotel's rooms */
+.facts .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.facts dd{overflow-wrap:anywhere}
+.rooms{width:100%;border-collapse:collapse;table-layout:fixed;text-align:left;line-height:1.35}
+.rooms th,.rooms td{padding:9px 8px 9px 0;vertical-align:top;overflow-wrap:anywhere}.rooms th:first-child{width:3.6rem}
+.rooms thead th{padding-top:0;color:var(--soft);font-size:.9rem;font-weight:400}
+.rooms tbody tr{border-top:1px solid var(--line)}.rooms tbody th{color:var(--k);font-size:1.1rem;font-weight:800}.rooms td{font-weight:600}
+:root[data-size="1"] .rooms *,:root[data-size="2"] .rooms *{font-size:17px}:root[data-size="1"] .rooms th:first-child,:root[data-size="2"] .rooms th:first-child{width:62px}
