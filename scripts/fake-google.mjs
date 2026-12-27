@@ -2,7 +2,7 @@
 import vm from 'node:vm';
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-export function load() {
+export function load({ standalone = false } = {}) {
   const rows = [], p = {}, c = {};
   const S = {
     getLastRow: () => rows.length, getLastColumn: () => Math.max(0, ...rows.map((r) => r.length)),
@@ -10,9 +10,10 @@ export function load() {
     deleteRows: (a, n) => rows.splice(a - 1, n),
     getRange: (a, b, h, w) => ({ getValues: () => { if (h < 1 || w < 1) throw Error('range'); return rows.slice(a - 1, a - 1 + h).map((r) => Array.from({ length: w }, (_, i) => r[b - 1 + i] ?? '')); } }),
   };
+  const made = [], book = { getSheetByName: () => S, getId: () => 'bk' };
   const P = { getProperty: (k) => p[k] ?? null, setProperty: (k, v) => { if (String(v).length > 9000) throw Error('prop too long'); p[k] = String(v); }, setProperties: (o) => Object.assign(p, o) };
   const g = {
-    console, SpreadsheetApp: { getActiveSpreadsheet: () => ({ getSheetByName: () => S }), flush() {} },
+    console, SpreadsheetApp: { getActiveSpreadsheet: () => (standalone ? null : book), create: () => { made.push(1); return book; }, openById: (id) => { if (id !== 'bk') throw Error('id'); return book; }, flush() {} },
     PropertiesService: { getScriptProperties: () => P },
     CacheService: { getScriptCache: () => ({ get: (k) => c[k] ?? null, put: (k, v) => { if (v.length > 100000) throw Error('big'); c[k] = v; }, remove: (k) => delete c[k] }) },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
@@ -22,5 +23,5 @@ export function load() {
   vm.createContext(g);
   vm.runInContext(readFileSync(new URL('../apps-script/Code.gs', import.meta.url), 'utf8'), g);
   const post = (o) => JSON.parse(g.doPost({ postData: { contents: typeof o === 'string' ? o : JSON.stringify(o) } }).t);
-  return { post, rows, props: p, cache: c };
+  return { post, made, rows, props: p, cache: c };
 }

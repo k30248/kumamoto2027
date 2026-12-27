@@ -4,10 +4,10 @@ A phone-first trip website in 中文, 日本語 and English. The pages are on Gi
 
 **This repository is public. Never commit the itinerary, booking numbers, or the invite link.** `.gitignore` blocks `*.trip.json`, `*.xlsx` and `private/`.
 
-## Set up (once, on a computer)
+## Set up (once)
 
-1. Create a new Google Sheet and keep it private. Open **Extensions → Apps Script**.
-2. Replace everything in the editor with [`apps-script/Code.gs`](apps-script/Code.gs) and save.
+1. Open https://script.google.com/create in a browser.
+2. Replace everything in the editor with [`apps-script/Code.gs`](apps-script/Code.gs) and save. The script creates its own private Google Sheet, "Trip site data", during step 6.
 3. **Deploy → New deployment → Web app**. Execute as **Me**, access **Anyone**. Approve the permissions and copy the address ending in `/exec`.
 4. Put that address in [`docs/config.js`](docs/config.js) and commit.
 5. In this repository, **Settings → Pages → Deploy from a branch → `main` / `docs`**.

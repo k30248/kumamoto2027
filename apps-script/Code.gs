@@ -211,8 +211,16 @@ const cache = () => CacheService.getScriptCache();
 const random = () => Utilities.getUuid().replace(/-/g, '');
 const sha = (s) => Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8));
 
+// Made at script.google.com rather than from inside a sheet: keep one of our own.
+function ownBook() {
+  const id = props().getProperty('book');
+  if (id) return SpreadsheetApp.openById(id);
+  const book = SpreadsheetApp.create('Trip site data');
+  props().setProperty('book', book.getId());
+  return book;
+}
 function sheet() {
-  const book = SpreadsheetApp.getActiveSpreadsheet();
+  const book = SpreadsheetApp.getActiveSpreadsheet() || ownBook();
   return book.getSheetByName('data') || book.insertSheet('data');
 }
 // Every cell starts with ~ so that nothing anyone types can run as a formula.

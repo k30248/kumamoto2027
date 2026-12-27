@@ -51,3 +51,11 @@ test('wrong passwords are limited', () => {
   for (let i = 0; i < 10; i++) assert.equal(g.post({ path: 'login', code: 'nope' }).error, 'bad_code');
   assert.equal(g.post({ path: 'login', code: 'long-enough' }).error, 'too_many');
 });
+test('a standalone script makes one sheet and keeps using it', () => {
+  const g = load({ standalone: true });
+  assert.equal(g.post({ path: 'state' }).setup, true);
+  const token = g.post({ path: 'setup', code: 'long-enough', trip: seed() }).token;
+  g.post({ path: 'op', token, op: edit(1, '晚餐') });
+  assert.equal(g.post({ path: 'history', token }).list.length, 2);
+  assert.equal(g.made.length, 1);
+});
