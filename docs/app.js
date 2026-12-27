@@ -60,8 +60,8 @@ function credit(p) {
   return `<p class="credit">${f ? `<a href="https://commons.wikimedia.org/wiki/File:${esc(f[1])}" target="_blank" rel="noopener noreferrer">${esc(t('photoBy', p.label.en))}</a>` : esc(t('photoBy', p.label.en))}</p>`;
 }
 const dayPhoto = (d) => { const has = d.items.filter(photoOf), best = has.find((x) => x.kind === 'sight') || has.find((x) => x.kind !== 'stay') || has[0]; return best && photoOf(best); };
-// Google Maps, embedded. Coordinates are used when known, since names can be ambiguous.
-const spot = (x) => { const g = geoOf(x); return g && !g.rough ? `${g.lat},${g.lng}` : /^https?:/i.test(x.map) ? '' : x.map; };
+// Google Maps, embedded. Names come first: given coordinates, Google labels the stop after whatever is next door.
+const spot = (x) => { if (x.map && !/^https?:/i.test(x.map)) return x.map; const g = geoOf(x); return g ? `${g.lat},${g.lng}` : ''; };
 const HL = { zh: 'zh-TW', ja: 'ja', en: 'en' };
 const frame = (query, title) => `<iframe src="${esc(`https://www.google.com/maps?${query}&hl=${HL[S.lang]}&output=embed`)}" title="${esc(title)}" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
 const placeMap = (x) => frame(`q=${encodeURIComponent(x.map || spot(x))}&z=15`, tx(x.title));
@@ -157,8 +157,8 @@ function mapPage() {
   const map = !at.length ? `<p class="center">${t('nothing')}</p>` : at.length === 1 ? frame(`q=${at[0]}&z=14`, title) : frame(`saddr=${at[0]}&daddr=${at.slice(1).join('+to:')}&dirflg=d`, title);
   const open = at.length > 1 ? `https://www.google.com/maps/dir/?api=1&origin=${at[0]}&destination=${at[at.length - 1]}${at.length > 2 ? `&waypoints=${at.slice(1, -1).join('%7C')}` : ''}&travelmode=driving` : at.length ? `https://www.google.com/maps/search/?api=1&query=${at[0]}` : '';
   return `<div class="mapwrap"><div class="chips" role="group">${[-1, ...S.trip.days.keys()].map((n) => `<button type="button" data-act="mapday" data-arg="${n}" aria-pressed="${k === n}">${n < 0 ? t('wholeTrip') : esc(`${parts(S.trip.days[n].date).m}/${parts(S.trip.days[n].date).d}`)}</button>`).join('')}</div>
-    <div class="gmap">${map}${open ? pill(open, t('openGoogle'), 'route', 'main') : ''}</div>
-    <ol class="stops">${stops.map((x, n) => `<li><button type="button" data-act="item" data-arg="${x.id}">${photoOf(x) ? img(photoOf(x).url) : badge(x.kind)}<span><b>${String.fromCharCode(65 + n)}</b> ${esc(tx(x.title))}</span></button></li>`).join('')}</ol></div>`;
+    <div class="gmap">${map}</div>
+    <ol class="stops">${open ? `<li>${pill(open, t('openGoogle'), 'route', 'main')}</li>` : ''}${stops.map((x, n) => `<li><button type="button" data-act="item" data-arg="${x.id}">${photoOf(x) ? img(photoOf(x).url) : badge(x.kind)}<span><b>${String.fromCharCode(65 + n)}</b> ${esc(tx(x.title))}</span></button></li>`).join('')}</ol></div>`;
 }
 
 function stays({ chosen, options }) {
