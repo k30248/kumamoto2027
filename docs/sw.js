@@ -8,7 +8,8 @@ self.addEventListener('fetch', (e) => {
   e.respondWith((async () => {
     const cache = await caches.open(C);
     try {
-      const r = await fetch(e.request);
+      // GitHub Pages lets browsers reuse files for 10 minutes; always ask for the newest.
+      const r = await fetch(e.request, { cache: 'no-cache' });
       if (r.ok) await cache.put(u.pathname, r.clone());
       return r;
     } catch (err) {
