@@ -330,16 +330,14 @@ function syncKind() {
   if (k) for (const e of document.querySelectorAll('[data-only]')) e.hidden = (e.dataset.only === 'stay') !== (k === 'stay');
 }
 
-const langs = () => `<div class="seg" style="margin-top:14px">${[['zh', '中文', 'zh-Hant'], ['ja', '日本語', 'ja'], ['en', 'English', 'en']].map(([k, n, l]) => `<button type="button" lang="${l}" data-act="lang" data-arg="${k}" aria-pressed="${S.lang === k}">${n}</button>`).join('')}</div>`;
-function settings() {
-  const T = S.trip;
-  return `${backBtn()}<div class="page"><h1>${t('more')}</h1>
-    <h2 class="sec">${t('language')}</h2>${langs()}
-    <h2 class="sec">${t('textSize')}</h2><div class="seg" style="margin-top:14px">${[0, 1, 2].map((n) => `<button type="button" data-act="size" data-arg="${n}" aria-pressed="${S.size === String(n)}">${t('s' + n)}</button>`).join('')}</div>
-    ${!owner() ? '' : `
-      <h2 class="sec">${t('invite')}</h2><div class="stack"><p>${t('inviteH')}</p>${btn('invite', t('inviteCopy'), { cls: 'main' })}<p id="inv" class="hint"></p></div>
-      <h2 class="sec">${t('lockT')}</h2><div class="stack"><p>${t(T.locked ? 'unlockH' : 'lockH')}</p>${btn('lock', t(T.locked ? 'unlockT' : 'lockT'), { icon: 'lock' })}</div>
-      <h2 class="sec">${t('history')}</h2><div class="stack">${btn('history', t('historySee'))}</div>`}</div>`;
+const langs = () => `<div class="seg" role="group" aria-label="${t('language')}">${[['zh', '中文', 'zh-Hant'], ['ja', '日本語', 'ja'], ['en', 'English', 'en']].map(([k, n, l]) => `<button type="button" lang="${l}" data-act="lang" data-arg="${k}" aria-pressed="${S.lang === k}">${n}</button>`).join('')}</div>`;
+// A small see-through panel under the menu button; tapping anywhere else closes it.
+function menuPop() {
+  const row = (act, icon, label) => `<button type="button" class="row" data-act="${act}">${ic(icon)}<span>${label}</span></button>`;
+  return `<button type="button" class="away" data-act="menu" tabindex="-1" aria-label="${t('close')}"></button>
+    <div class="pop" id="pop" role="dialog" aria-label="${t('menu')}" tabindex="-1">${langs()}
+      <div class="seg" role="group" aria-label="${t('textSize')}">${[0, 1, 2].map((n) => `<button type="button" data-act="size" data-arg="${n}" aria-pressed="${S.size === String(n)}">${t('s' + n)}</button>`).join('')}</div>
+      ${owner() ? row('invite', 'web', t('inviteCopy')) + row('lock', 'lock', t(S.trip.locked ? 'unlockT' : 'lockT')) + row('history', 'edit', t('history')) + '<p id="inv"></p>' : ''}</div>`;
 }
 function historyPage() {
   const list = S.extra.history || [];
@@ -365,7 +363,7 @@ async function updateMany(list) {
 const gatePage = () => `<div class="page center"><h1>${t('gateT')}</h1><p>${t('gateH')}</p></div>`;
 
 /* ---------- drawing ---------- */
-const PAGES = { sights: sightsPage, hotels: hotelsPage, map: mapPage, home, day: dayPage, book: bookings, more: settings, item: itemPage, edit: editPage, editday: editDayPage, history: historyPage, update: updatePage };
+const PAGES = { sights: sightsPage, hotels: hotelsPage, map: mapPage, home, day: dayPage, book: bookings, item: itemPage, edit: editPage, editday: editDayPage, history: historyPage, update: updatePage };
 const TABS = [['home', 'overview', 'tDaily'], ['sights', 'sights', 'tSight'], ['hotels', 'hotels', 'tStay'], ['map', 'maptab', 'tMap'], ['book', 'bookings', 'tBook']];
 function draw({ top = false } = {}) {
   t = words(S.lang);
@@ -378,7 +376,7 @@ function draw({ top = false } = {}) {
   const y = scrollY;
   const over = live && (v === 'home' || v === 'day' || (v === 'item' && find(S.nav.id) && photoOf(find(S.nav.id).item)));
   const head = v === 'map' && live ? '' : `<header class="top${over ? ' over' : ''}">${live && v === 'item' && over ? `<button type="button" class="round" data-act="back" aria-label="${t('back')}">${ic('back')}</button>` : '<span></span>'}
-    ${live ? (v === 'more' || editing ? '' : `<button type="button" class="round" data-act="tab" data-arg="more">${ic('menu')}<span>${t('menu')}</span></button>`) : langs()}</header>`;
+    ${live ? (editing ? '' : `<button type="button" class="round" id="menu" data-act="menu" aria-expanded="${!!S.menu}">${ic('menu')}<span>${t('menu')}</span></button>${S.menu ? menuPop() : ''}`) : langs()}</header>`;
   app.innerHTML = `${head}${demo ? `<p class="bar">${t('demo')}</p>` : ''}${S.offline ? `<p class="bar" role="status">${t('offline')}</p>` : ''}
     <main tabindex="-1" class="v-${live ? v : 'plain'}">${body}</main>${live && !editing ? `<nav class="tabs"><div>${TABS.map(([k, w, i]) => `<button type="button" data-act="tab" data-arg="${k}"${tab === k ? ' aria-current="page"' : ''}>${ic(tab === k ? i + 'On' : i)}${t(w)}</button>`).join('')}</div></nav>` : ''}`;
   if (live) document.title = tx(S.trip.title) || document.title;
@@ -416,18 +414,18 @@ function showErr(e) {
 /* ---------- moving between pages (the phone's own back button works too) ---------- */
 let depth = 0;
 const push = (nav) => { try { history.pushState({ nav, depth: depth + 1 }, ''); depth++; } catch { /* sandboxed */ } };
-function go(nav) { S.nav = nav; push(nav); draw({ top: true }); }
+function go(nav) { S.nav = nav; S.menu = false; push(nav); draw({ top: true }); }
 const parent = () => (S.nav.tab === 'day' ? { v: 'day', d: S.nav.d ?? 0 } : { v: S.nav.tab || 'home' });
 function back() { if (depth > 0) history.back(); else { S.nav = parent(); draw({ top: true }); } }
 let leaving = false;
 addEventListener('popstate', async (e) => {
-  const next = e.state?.nav || { v: 'home' };
+  const next = PAGES[e.state?.nav?.v] ? e.state.nav : { v: 'home' };
   if (S.dirty && !leaving) {
     push(S.nav);
     if (!(await ask(t('leaveAsk'), t('leaveYes'), { no: t('stay') }))) return;
     leaving = true; S.dirty = false; history.back(); return;
   }
-  leaving = false; S.dirty = false;
+  leaving = false; S.dirty = false; S.menu = false;
   depth = e.state?.depth || 0;
   // A finished form is not a page to come back to.
   if (next.v === 'edit' || next.v === 'editday') { if (depth > 0) return history.back(); S.nav = parent(); } else S.nav = next;
@@ -532,10 +530,14 @@ const ACT = {
     }
   },
   size(a) { S.size = a; store.set('size', a); draw(); },
+  menu() {
+    S.menu = !S.menu; draw();
+    document.getElementById(S.menu ? 'pop' : 'menu')?.focus({ preventScroll: true });
+    // iPhones only allow copying right after a tap, so have the link ready beforehand.
+    if (S.menu && owner()) call('invite').then((r) => { S.extra.invite = r.invite; }, () => {});
+  },
   tab(a) {
     if (a === 'book') S.filter = 'all';
-    // iPhones only allow copying right after a tap, so have the link ready beforehand.
-    if (a === 'more' && owner()) call('invite').then((r) => { S.extra.invite = r.invite; }, () => {});
     go({ v: a });
   },
   day(a) { go({ v: 'day', d: +a }); },
@@ -568,13 +570,14 @@ const ACT = {
   },
   async lock() {
     const to = !S.trip.locked, n = allPending();
-    if (to && n && !(await ask(t('lockAsk', n), t('lockT')))) return;
+    if (to && !(await ask(n ? t('lockAsk', n) : t('lockH'), t('lockT')))) return;
+    S.menu = false;
     quick({ type: 'lock', locked: to }, t(to ? 'locked' : 'unlockT'));
   },
   async invite() {
-    try { const u = inviteUrl(S.extra.invite ||= (await call('invite')).invite); const ok = await copyText(u); document.getElementById('inv').textContent = u; toast(t(ok ? 'copied' : 'e_other')); } catch (e) { toast(errText(e)); }
+    try { const u = inviteUrl(S.extra.invite ||= (await call('invite')).invite); if (await copyText(u)) { S.menu = false; draw(); toast(t('copied')); } else document.getElementById('inv').textContent = u; } catch (e) { toast(errText(e)); }
   },
-  async history() { try { S.extra.history = (await call('history')).list; go({ v: 'history', tab: 'more' }); } catch (e) { toast(errText(e)); } },
+  async history() { try { S.extra.history = (await call('history')).list; go({ v: 'history', tab: 'home' }); } catch (e) { toast(errText(e)); } },
   async restore(a) {
     const h = S.extra.history.find((x) => x.rev === +a);
     if (!(await ask(t('restoreAsk', stamp(h.ts)), t('restore')))) return;
@@ -590,6 +593,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (b) ACT[b.dataset.act](b.dataset.arg);
 });
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.menu && !document.querySelector('.ask')) ACT.menu(); });
 // A photo that will not load leaves the plain blue panel behind it.
 document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('gone'); }, true);
 document.addEventListener('input', (e) => { if (e.target.form?.id === 'form') S.dirty = true; });

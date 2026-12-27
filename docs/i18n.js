@@ -65,7 +65,7 @@ const W = {
   
   lockT: ['行程確定', '日程を確定', 'Finalise the plan'], lockH: ['確定後會收起待確認的標示，也不會不小心改到。之後可以再打開修改。', '未確認の表示が消え、誤って編集する心配がなくなります。あとで戻せます。', 'Hides the to-confirm labels and stops accidental edits. You can reopen it later.'], unlockT: ['重新開放修改', '編集を再開する', 'Reopen for editing'], unlockH: ['行程已確定。要修改請先重新開放。', '日程は確定済みです。編集するには再開してください。', 'The plan is final. Reopen it to make changes.'],
   lockAsk: ['還有 {n} 項待確認，要確定行程嗎？', '未確認が {n} 件あります。確定しますか？', '{n} things are still to confirm. Finalise anyway?'],
-  invite: ['給家人看的連結', '家族用のリンク', 'Link for the family'], inviteH: ['把連結傳到 LINE 群組。點開就能看，不能修改。', 'LINEグループに送ってください。閲覧のみで編集はできません。', 'Send it to the LINE group. They can look but not edit.'], inviteCopy: ['複製連結', 'リンクをコピー', 'Copy link'], 
+  invite: ['給家人看的連結', '家族用のリンク', 'Link for the family'], inviteH: ['把連結傳到 LINE 群組。點開就能看，不能修改。', 'LINEグループに送ってください。閲覧のみで編集はできません。', 'Send it to the LINE group. They can look but not edit.'], inviteCopy: ['複製家人連結', '家族用リンクをコピー', 'Copy family link'], close: ['關閉', '閉じる', 'Close'],
   history: ['修改紀錄', '変更履歴', 'Changes'], restore: ['回到這時候', 'この時点に戻す', 'Go back to this'], restoreAsk: ['行程會回到 {n} 的樣子。', '{n} の状態に戻します。', 'The plan goes back to how it was at {n}.'], restored: ['已復原', '戻しました', 'Restored'],
   
   setupT: ['第一次設定', '初期設定', 'First-time setup'], setupGo: ['開始使用', '始める', 'Start'],
