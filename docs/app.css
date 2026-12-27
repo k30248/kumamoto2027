@@ -28,7 +28,7 @@ main{padding:0 16px 1.5rem}main:focus{outline:0;box-shadow:none}
 .hero.tall{height:74vh;max-height:680px}
 .hero>img,.card>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 img.gone{visibility:hidden}
-.shade{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:16px;color:#fff;background:linear-gradient(to top,rgba(4,12,26,.88) 0,rgba(4,12,26,.62) 34%,rgba(4,12,26,0) 68%)}
+.shade{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:16px;color:#fff;background:linear-gradient(to top,rgba(4,12,26,.86) 0,rgba(4,12,26,.6) 26%,rgba(4,12,26,0) 54%)}
 .on{display:block}
 .hero h1{font-size:2.6rem;line-height:1.12;font-weight:800}
 .hero.tall h1{font-size:3.1rem}
