@@ -166,7 +166,7 @@ function fitView(pts, w, h) {
   for (let z = 16; z > 4; z--) {
     const p = pts.map((g) => px(g, z)), xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
-    if ((x1 - x0) * 1.12 <= w - side * 2 && (y1 - y0) * 1.12 <= h - top - side) return { z, ...unpx([(x0 + x1) / 2, (y0 + y1) / 2 - (top - side) / 2], z) };
+    if (x1 - x0 <= w - side * 2 && y1 - y0 <= h - top - side) return { z, ...unpx([(x0 + x1) / 2, (y0 + y1) / 2 - (top - side) / 2], z) };
   }
   return { z: 5, ...pts[0] };
 }
@@ -181,14 +181,14 @@ function mapStops() {
   return { stops, path };
 }
 const roads = {};
-async function findRoad(path) {
+async function findRoad(path, detail) {
   if (path.length < 2) return [];
-  const key = path.map((g) => `${g.lng},${g.lat}`).join(';');
+  const at = path.map((g) => `${g.lng},${g.lat}`).join(';'), key = detail + at;
   if (roads[key]) return roads[key];
   let line = store.get('road.' + key);
   if (!line) {
     try {
-      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${key}?overview=simplified&geometries=polyline`, { signal: AbortSignal.timeout?.(5000) });
+      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${at}?overview=${detail}&geometries=polyline`, { signal: AbortSignal.timeout?.(5000) });
       line = (await r.json()).routes[0].geometry; store.set('road.' + key, line);
     } catch { return path; } // no signal: straight lines between the stops
   }
@@ -199,7 +199,7 @@ async function findRoad(path) {
 }
 async function showMap(fresh) {
   if (!document.querySelector('#gmap .drag')) return;
-  const { stops, path } = mapStops(), day = S.mapDay, road = await findRoad(path);
+  const { stops, path } = mapStops(), day = S.mapDay, road = await findRoad(path, (S.mapDay ?? -1) < 0 ? 'simplified' : 'full');
   const box = document.getElementById('gmap'); if (!box?.querySelector('.drag') || day !== S.mapDay) return;
   const w = box.clientWidth, h = box.clientHeight, pins = stops.map((x, n) => ({ n, g: geoOf(x) })).filter((p) => p.g);
   if (fresh || !view) view = fitView([...pins.map((p) => p.g), ...road], w, h);
