@@ -41,6 +41,7 @@ const W = {
   planningView: ['規劃中，內容可能會再改', '計画中（変更になる場合があります）', 'Still planning, so things may change'],
   historySee: ['看修改紀錄', '変更履歴を見る', 'See changes'],
   setupPaste: ['貼上行程內容', '日程データを貼り付け', 'Paste the itinerary'],
+  updateT: ['一次更新多項', 'まとめて更新', 'Update several items'],
   saving: ['儲存中…', '保存中…', 'Saving…'], config: ['網站還沒連到行程資料。', 'データにまだ接続されていません。', 'The site is not connected to its trip data yet.'],
   save: ['儲存', '保存', 'Save'], saved: ['已儲存', '保存しました', 'Saved'], cancel: ['取消', 'キャンセル', 'Cancel'],
   del: ['刪除這一項', 'この項目を削除', 'Delete this'], delAsk: ['要刪除「{n}」嗎？', '「{n}」を削除しますか？', 'Delete “{n}”?'], delYes: ['刪除', '削除', 'Delete'], deleted: ['已刪除', '削除しました', 'Deleted'],

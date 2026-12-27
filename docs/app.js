@@ -186,10 +186,23 @@ function historyPage() {
 // Shown only before the itinerary has been put in.
 const setupPage = () => `<div class="page center"><h1>${t('setupT')}</h1><form id="setup" class="stack"><div id="err" role="alert"></div>
   <label class="field"><span>${t('setupPaste')}</span><textarea name="trip" rows="8"></textarea></label><button class="btn main">${t('setupGo')}</button></form></div>`;
+// Opened with ?update on the editing link: several changes at once, as
+// [{"id":"i5","resv":"A1","status":"done","addLinks":[{"url":"..."}]}]
+const updatePage = () => `<div class="page"><h1 style="margin-top:16px">${t('updateT')}</h1><form id="update"><div id="err" role="alert"></div>
+  <label class="field"><span>JSON</span><textarea name="list" rows="8"></textarea></label><button class="btn main">${t('save')}</button></form>
+  <ol class="log">${S.trip.days.flatMap((d) => d.items.map((x) => `<li>${esc(x.id)} ${esc(dateText(d.date))} ${esc(x.title.zh)}</li>`)).join('')}</ol></div>`;
+async function updateMany(list) {
+  const ops = list.map(({ id, addLinks = [], ...change }) => {
+    const at = find(id); if (!at) throw { code: 'gone' };
+    const links = [...(change.links || at.item.links), ...addLinks];
+    return { type: 'put', item: { ...at.item, ...change, title: { ...at.item.title, ...change.title }, links } };
+  });
+  for (const op of ops) await send(op);
+}
 const gatePage = () => `<div class="page center"><h1>${t('gateT')}</h1><p>${t('gateH')}</p></div>`;
 
 /* ---------- drawing ---------- */
-const PAGES = { home, day: dayPage, book: bookings, more: settings, item: itemPage, edit: editPage, editday: editDayPage, history: historyPage };
+const PAGES = { home, day: dayPage, book: bookings, more: settings, item: itemPage, edit: editPage, editday: editDayPage, history: historyPage, update: updatePage };
 const TABS = [['home', 'overview'], ['book', 'bookings'], ['more', 'more']];
 function draw({ top = false } = {}) {
   t = words(S.lang);
@@ -267,6 +280,7 @@ function start() {
   started = true;
   const now = todayIndex();
   if (now >= 0) S.nav = { v: 'day', d: now };
+  if (location.search === '?update' && canEdit()) S.nav = { v: 'update' };
   try { history.replaceState({ nav: S.nav, depth: 0 }, ''); } catch { /* sandboxed */ }
   draw({ top: true });
 }
@@ -417,6 +431,11 @@ document.addEventListener('submit', async (e) => {
       const item = readItem(f);
       if (!item.title.zh.trim()) throw { code: 'need_title' };
       await submit(f, { type: S.form.isNew ? 'add' : 'put', dayId: v('day'), item });
+    } else if (f.id === 'update') {
+      let list; try { list = JSON.parse(v('list')); } catch { throw { code: 'bad_file' }; }
+      f.querySelector('.main').disabled = true;
+      try { await updateMany(list); } finally { f.querySelector('.main').disabled = false; }
+      S.nav = { v: 'home' }; draw({ top: true }); toast(t('saved'));
     } else {
       let trip; try { trip = JSON.parse(v('trip')); } catch { throw { code: 'bad_file' }; }
       // No password to remember: the private link that comes back is the key.
