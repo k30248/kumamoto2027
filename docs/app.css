@@ -12,7 +12,7 @@ a{color:var(--blue)}
 :focus-visible{outline:4px solid var(--yellow);outline-offset:2px;box-shadow:0 0 0 2px var(--ink)}
 svg{width:1.4em;height:1.4em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 #app{max-width:40rem;margin:auto;min-height:100vh;padding-bottom:calc(5.2rem + env(safe-area-inset-bottom))}
-main{padding:0 16px 1.5rem}main:focus{outline:0}
+main{padding:0 16px 1.5rem}main:focus{outline:0;box-shadow:none}
 
 .top{position:sticky;top:0;z-index:5;background:#fff;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;border-bottom:1px solid var(--line)}
 .langs{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--blue);border-radius:8px;overflow:hidden}
