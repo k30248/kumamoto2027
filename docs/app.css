@@ -170,3 +170,6 @@ iframe{display:block;width:100%;height:100%;border:0;background:#e8eaed}
 .zoom button{width:48px;height:48px;display:grid;place-items:center;border:0;border-bottom:1px solid var(--line);background:#fff;color:var(--ink)}
 .stops .pic{position:relative;flex:none}.stops .pic .ico{width:56px;height:56px;border-radius:8px}
 .stops .letter{position:absolute;left:-4px;top:-4px;min-width:28px;height:28px;padding:0;font-size:15px;border-width:2px;color:#fff}
+.layer .road-line{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke-linejoin:round;stroke-linecap:round}
+.road-line polyline{stroke:#fff;stroke-width:9}.road-line polyline+polyline{stroke:#1a5fd6;stroke-width:5}
+.osm{position:absolute;right:0;top:0;z-index:2;padding:1px 6px;background:rgba(255,255,255,.8);color:#444;font-size:11px}

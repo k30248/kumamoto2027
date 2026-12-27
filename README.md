@@ -19,7 +19,7 @@ A phone-first trip website in 中文, 日本語 and English. The pages are on Gi
 ## How it works
 
 - The last 200 versions are kept in the sheet's `data` tab and can be restored from 設定. Don't edit that tab by hand.
-- Photos are linked from Wikimedia Commons with credit, maps are Google Maps embeds, and icons are Phosphor (MIT). An item stores its photo and pin as two links labelled `[photo]` and `[geo]`. Add `?update` before the `#` of the editing link to change several items at once.
+- Photos are linked from Wikimedia Commons with credit, maps are Google Maps embeds with the road line from the public OSRM server drawn on top, and icons are Phosphor (MIT). An item stores its photo and pin as two links labelled `[photo]` and `[geo]`. Add `?update` before the `#` of the editing link to change several items at once.
 - The site opens with the last saved copy when there is no signal.
 - Lost editing link: in Apps Script, **Project Settings → Script Properties**, delete `code`, then repeat step 6.
 

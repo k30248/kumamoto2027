@@ -44,8 +44,10 @@ const tag = (x) => (x.status === 'na' ? '' : `<span class="tag ${x.status}-t">${
 
 // A photo and a map position travel with an item as two specially named links,
 // so the Google script did not have to change to carry them.
-const PHOTO = '[photo]', GEO = '[geo]';
-const special = (l) => l.label?.zh === PHOTO || l.label?.zh === GEO;
+const PHOTO = '[photo]', GEO = '[geo]', VIA = '[via]'; // via: a point the road must pass, such as a ferry
+const special = (l) => [PHOTO, GEO, VIA].includes(l.label?.zh);
+const latLng = (url) => { const m = /[?&]q=(-?[\d.]+),(-?[\d.]+)/.exec(url); return m && { lat: +m[1], lng: +m[2] }; };
+const viasOf = (d) => d.items.flatMap((x) => x.links.filter((l) => l.label?.zh === VIA).map((l) => latLng(l.url)).filter(Boolean));
 const webLinks = (x) => x.links.filter((l) => !special(l));
 const photoOf = (x) => x.links.find((l) => l.label?.zh === PHOTO);
 function geoOf(x) {
@@ -153,14 +155,14 @@ function stopsOn(i) {
 const wholeTrip = () => S.trip.days.map((d, i) => { const st = staysOn(S.trip, i); return st.chosen[0] || st.options[0]; }).filter((x, i, a) => x && spot(x) && x !== a[i - 1]);
 const letter = (n) => String.fromCharCode(65 + n);
 
-/* Google's free map cannot letter its stops. So the map is asked for an exact centre and zoom, and our
-   letters are laid over it at the matching pixels. Moving or zooming asks for a new map, then swaps it in. */
+/* Google's free map cannot letter its stops, and re-centres itself when it draws a route. So Google supplies
+   the plain map at an exact centre and zoom, and the road (from OSRM) and our letters are drawn over it. */
 const px = ({ lat, lng }, z) => { const n = 256 * 2 ** z, r = (lat * Math.PI) / 180; return [((lng + 180) / 360) * n, ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n]; };
 const unpx = ([x, y], z) => { const n = 256 * 2 ** z; return { lng: (x / n) * 360 - 180, lat: (Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n))) * 180) / Math.PI }; };
 let view = null;
 function fitView(pts, w, h) {
   if (!pts.length) return null;
-  const top = 100, side = 44; // room for Google's own box
+  const top = 70, side = 44; // room for Google's own box
   for (let z = 16; z > 4; z--) {
     const p = pts.map((g) => px(g, z)), xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
     const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
@@ -168,22 +170,50 @@ function fitView(pts, w, h) {
   }
   return { z: 5, ...pts[0] };
 }
-function showMap(fresh) {
-  const box = document.getElementById('gmap'); if (!box?.querySelector('.drag')) return;
-  const k = S.mapDay ?? -1, stops = k < 0 ? wholeTrip() : stopsOn(k), at = stops.map((x) => encodeURIComponent(spot(x)));
-  const w = box.clientWidth, h = box.clientHeight, pins = stops.map((x, n) => ({ n, g: geoOf(x) })).filter((p) => p.g);
-  if (fresh || !view) view = fitView(pins.map((p) => p.g), w, h);
-  const q = at.length === 1 ? `q=${at[0]}` : `saddr=${at[0]}&daddr=${at.slice(1).join('+to:')}&dirflg=d`;
-  const layer = document.createElement('div'); layer.className = 'layer';
-  layer.innerHTML = frame(q + (view ? `&ll=${view.lat.toFixed(6)},${view.lng.toFixed(6)}&z=${view.z}` : ''), t('maptab')).replace('loading="lazy"', '');
-  if (view) {
-    const [cx, cy] = px(view, view.z), marks = [];
-    for (const p of pins) { // stops too close to tell apart share one label
-      const [x, y] = px(p.g, view.z), at2 = [x - cx + w / 2, y - cy + h / 2], near = marks.find((m) => Math.hypot(m.x - at2[0], m.y - at2[1]) < 30);
-      if (near) near.l.push(letter(p.n)); else marks.push({ x: at2[0], y: at2[1], l: [letter(p.n)] });
-    }
-    layer.insertAdjacentHTML('beforeend', marks.map((m) => `<b class="letter" style="left:${m.x.toFixed(1)}px;top:${m.y.toFixed(1)}px">${m.l.join(' ')}</b>`).join(''));
+function mapStops() {
+  const k = S.mapDay ?? -1, stops = k < 0 ? wholeTrip() : stopsOn(k), days = S.trip.days, path = [];
+  const dayAt = (x) => days.findIndex((d) => d.items.includes(x));
+  stops.forEach((x, n) => {
+    if (n && k < 0) for (let d = dayAt(stops[n - 1]) + 1; d <= dayAt(x); d++) path.push(...viasOf(days[d]));
+    if (n === 1 && k >= 0) path.push(...viasOf(days[k]));
+    const g = geoOf(x); if (g) path.push(g);
+  });
+  return { stops, path };
+}
+const roads = {};
+async function findRoad(path) {
+  if (path.length < 2) return [];
+  const key = path.map((g) => `${g.lng},${g.lat}`).join(';');
+  if (roads[key]) return roads[key];
+  let line = store.get('road.' + key);
+  if (!line) {
+    try {
+      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${key}?overview=simplified&geometries=polyline`, { signal: AbortSignal.timeout?.(5000) });
+      line = (await r.json()).routes[0].geometry; store.set('road.' + key, line);
+    } catch { return path; } // no signal: straight lines between the stops
   }
+  const out = []; let i = 0, lat = 0, lng = 0;
+  const next = () => { let b, sh = 0, v = 0; do { b = line.charCodeAt(i++) - 63; v |= (b & 31) << sh; sh += 5; } while (b >= 32); return v & 1 ? ~(v >> 1) : v >> 1; };
+  while (i < line.length) { lat += next(); lng += next(); out.push({ lat: lat / 1e5, lng: lng / 1e5 }); }
+  return (roads[key] = out);
+}
+async function showMap(fresh) {
+  if (!document.querySelector('#gmap .drag')) return;
+  const { stops, path } = mapStops(), day = S.mapDay, road = await findRoad(path);
+  const box = document.getElementById('gmap'); if (!box?.querySelector('.drag') || day !== S.mapDay) return;
+  const w = box.clientWidth, h = box.clientHeight, pins = stops.map((x, n) => ({ n, g: geoOf(x) })).filter((p) => p.g);
+  if (fresh || !view) view = fitView([...pins.map((p) => p.g), ...road], w, h);
+  if (!view) return;
+  const layer = document.createElement('div'); layer.className = 'layer';
+  const [cx, cy] = px(view, view.z), on = (g) => { const [x, y] = px(g, view.z); return [x - cx + w / 2, y - cy + h / 2]; };
+  const line = road.map((g) => on(g).map((v) => v.toFixed(1)).join(',')).join(' '), marks = [];
+  for (const p of pins) { // stops too close to tell apart share one label
+    const [x, y] = on(p.g), near = marks.find((m) => Math.hypot(m.x - x, m.y - y) < 30);
+    if (near) near.l.push(letter(p.n)); else marks.push({ x, y, l: [letter(p.n)] });
+  }
+  layer.innerHTML = frame(`ll=${view.lat.toFixed(6)},${view.lng.toFixed(6)}&z=${view.z}`, t('maptab')).replace('loading="lazy"', '')
+    + (line ? `<svg class="road-line" aria-hidden="true"><polyline points="${line}"/><polyline points="${line}"/></svg>` : '')
+    + marks.map((m) => `<b class="letter" style="left:${m.x.toFixed(1)}px;top:${m.y.toFixed(1)}px">${m.l.join(' ')}</b>`).join('');
   const old = [...box.querySelectorAll('.layer')];
   box.prepend(layer);
   const done = () => old.forEach((e) => e.remove());
@@ -206,7 +236,7 @@ function mapPage() {
   const k = S.mapDay ?? -1, stops = k < 0 ? wholeTrip() : stopsOn(k), at = stops.map(spot).map(encodeURIComponent);
   const open = at.length > 1 ? `https://www.google.com/maps/dir/?api=1&origin=${at[0]}&destination=${at[at.length - 1]}${at.length > 2 ? `&waypoints=${at.slice(1, -1).join('%7C')}` : ''}&travelmode=driving` : at.length ? `https://www.google.com/maps/search/?api=1&query=${at[0]}` : '';
   return `<div class="mapwrap"><div class="chips" role="group">${[-1, ...S.trip.days.keys()].map((n) => `<button type="button" data-act="mapday" data-arg="${n}" aria-pressed="${k === n}">${n < 0 ? t('wholeTrip') : esc(`${parts(S.trip.days[n].date).m}/${parts(S.trip.days[n].date).d}`)}</button>`).join('')}</div>
-    <div class="gmap" id="gmap">${at.length ? `<div class="drag"></div><div class="zoom"><button type="button" data-act="zoom" data-arg="1" aria-label="${t('zoomIn')}">${ic('plus')}</button><button type="button" data-act="zoom" data-arg="-1" aria-label="${t('zoomOut')}">${ic('minus')}</button><button type="button" data-act="zoom" data-arg="0" aria-label="${t('all')}">${ic('fit')}</button></div>` : `<p class="center">${t('nothing')}</p>`}</div>
+    <div class="gmap" id="gmap">${at.length ? `<div class="drag"></div><div class="zoom"><button type="button" data-act="zoom" data-arg="1" aria-label="${t('zoomIn')}">${ic('plus')}</button><button type="button" data-act="zoom" data-arg="-1" aria-label="${t('zoomOut')}">${ic('minus')}</button><button type="button" data-act="zoom" data-arg="0" aria-label="${t('all')}">${ic('fit')}</button></div><small class="osm">© OpenStreetMap, OSRM</small>` : `<p class="center">${t('nothing')}</p>`}</div>
     <ol class="stops">${open ? `<li>${pill(open, t('openGoogle'), 'route', 'main')}</li>` : ''}${stops.map((x, n) => `<li><button type="button" data-act="item" data-arg="${x.id}"><span class="pic">${photoOf(x) ? img(photoOf(x).url) : badge(x.kind)}<b class="letter">${letter(n)}</b></span><span>${esc(tx(x.title))}</span></button></li>`).join('')}</ol></div>`;
 }
 
@@ -449,6 +479,7 @@ function readItem(form) {
   if (photo && photo !== was?.url && !safeUrl(photo)) throw { code: 'bad_url' };
   if (photo) links.push(photo === was?.url ? was : { url: safeUrl(photo), label: { zh: PHOTO } });
   const geo = old.links.find((l) => l.label?.zh === GEO);
+  links.push(...old.links.filter((l) => l.label?.zh === VIA));
   if (geo && g('map').trim() === old.map) links.push(geo); // a changed place no longer matches its pin
   return { ...old, kind: g('kind'), title: { zh: g('zh'), ja: g('ja'), en: g('en') }, time: g('time'), end: g('end'), nights: +g('nights') || 1,
     status: g('status'), resv: g('resv'), resvName: g('resvName'), phone: g('phone'), map: g('map'), note: g('note'), links };
