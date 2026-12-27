@@ -214,6 +214,8 @@ function openMapper() {
     const M = { gl, map, el, style, lang: S.lang, pins: [], marks: [], road: [], sign: '' };
     M.put = () => map.getSource('trip')?.setData(line(M.road));
     map.on('style.load', M.put); map.on('zoom', () => letters(M));
+    map.on('sourcedata', (e) => { if (e.sourceId === 'osm' && e.sourceDataType === 'metadata') M.fed = true; });
+    map.on('error', () => { if (!M.fed && !S.noMap ) setTimeout(() => { if (!M.fed && !S.noMap) { S.noMap = true; showMap(); } }, 4000); });
     return M;
   })().catch((e) => { mapper = null; throw e; }));
 }
@@ -241,7 +243,7 @@ function letters(M) { // stops too close to tell apart share one label; tapping 
 async function showMap() {
   const hole = document.getElementById('gmap'); if (!hole?.querySelector('.zoom')) return;
   const day = S.mapDay, { stops, path } = mapStops(), here = () => hole.isConnected && day === S.mapDay;
-  let M; try { M = await openMapper(); } catch { // a phone that cannot draw the map gets Google's own
+  let M; try { M = await openMapper(); if (S.noMap) throw 0; } catch { // a phone that cannot draw the map gets Google's own
     if (here()) { const at = stops.map(spot).map(encodeURIComponent); hole.innerHTML = frame(at.length > 1 ? `saddr=${at[0]}&daddr=${at.slice(1).join('+to:')}&dirflg=d` : `q=${at[0]}`, t('maptab')); }
     return;
   }
