@@ -232,4 +232,4 @@ iframe{display:block;width:100%;height:100%;border:0;background:#e8eaed}
 .rooms tbody tr{border-top:1px solid var(--line)}.rooms tbody th{color:var(--k);font-size:1.1rem;font-weight:800}.rooms td{font-weight:600}
 :root[data-size="1"] .rooms *,:root[data-size="2"] .rooms *{font-size:17px}:root[data-size="1"] .rooms th:first-child,:root[data-size="2"] .rooms th:first-child{width:62px}
 .facts a[href^="tel:"]{display:inline-block;padding:6px 0;white-space:nowrap}
-.facts .two.tel{grid-template-columns:3fr 2fr}:root[data-size="1"] .facts .two.tel,:root[data-size="2"] .facts .two.tel{grid-template-columns:1fr}
+.facts .two.tel{grid-template-columns:minmax(50%,max-content) 1fr}:root[data-size="1"] .facts .two.tel,:root[data-size="2"] .facts .two.tel{grid-template-columns:1fr}
