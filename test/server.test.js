@@ -16,11 +16,11 @@ test('nothing is readable without the invite', () => {
   const g = ready();
   for (const token of [undefined, '', 'null', 'x']) for (const path of ['state', 'op', 'invite', 'history', 'restore', 'reinvite']) assert.equal(g.post({ path, token }).error, 'auth');
 });
-test('guests edit but cannot manage; replacing the link cuts off the old one', () => {
+test('the family link only views; replacing it cuts off the old one', () => {
   const g = ready();
-  assert.equal(g.post({ path: 'op', token: g.invite, who: '=1+1', op: edit(1, '=晚餐') }).trip.days[0].items[0].title.zh, '=晚餐');
+  assert.equal(g.post({ path: 'op', token: g.org, who: '=1+1', op: edit(1, '=晚餐') }).trip.days[0].items[0].title.zh, '=晚餐');
   assert.ok(g.rows.flat().every((x) => typeof x === 'number' || x.startsWith('~')));
-  for (const path of ['invite', 'history', 'restore', 'reinvite']) assert.equal(g.post({ path, token: g.invite }).error, 'forbidden');
+  for (const path of ['op', 'invite', 'history', 'restore', 'reinvite']) assert.equal(g.post({ path, token: g.invite, op: edit(2, 'x') }).error, 'forbidden');
   g.post({ path: 'reinvite', token: g.org });
   assert.equal(g.post({ path: 'state', token: g.invite }).error, 'auth');
 });
@@ -35,7 +35,7 @@ test('history restores an earlier version, also without the cache', () => {
 test('lock is enforced on the server', () => {
   const g = ready();
   g.post({ path: 'op', token: g.org, op: { type: 'lock', locked: true } });
-  assert.equal(g.post({ path: 'op', token: g.invite, op: edit(1, 'x') }).error, 'locked');
+  assert.equal(g.post({ path: 'op', token: g.org, op: edit(1, 'x') }).error, 'locked');
 });
 test('long plans span several cells and old versions are trimmed', () => {
   const g = ready(), trip = seed();

@@ -11,17 +11,16 @@ A phone-first trip website in 中文, 日本語 and English. The pages are on Gi
 3. **Deploy → New deployment → Web app**. Execute as **Me**, access **Anyone**. Approve the permissions and copy the address ending in `/exec`.
 4. Put that address in [`docs/config.js`](docs/config.js) and commit.
 5. In this repository, **Settings → Pages → Deploy from a branch → `main` / `docs`**.
-6. Open the site straight away, choose the `.trip.json` file and set an organiser password. Whoever does this first becomes the organiser.
-7. In 設定, tap 複製邀請連結 and send the link to the group.
+6. Open the site and paste the itinerary JSON. It then opens at your private editing link: save that link, it is the only key.
+7. In 設定, copy the family link and send it to the group. It is view-only.
 
-"Anyone" lets phones reach the script. The script still refuses to show or change anything without the invite link or an organiser sign-in.
+"Anyone" lets phones reach the script. The script still shows nothing without one of the two links.
 
 ## How it works
 
-- Anyone with the invite link can view, and can edit until the organiser locks the plan. The lock is enforced by the script.
-- The last 200 versions are kept in the sheet's `data` tab and can be restored from 設定 → 修改紀錄. Don't edit that tab by hand.
+- The last 200 versions are kept in the sheet's `data` tab and can be restored from 設定. Don't edit that tab by hand.
 - The site opens with the last saved copy when there is no signal.
-- Forgotten organiser password: in Apps Script, **Project Settings → Script Properties**, delete `code`, then open the site and set it up again with a trip file.
+- Lost editing link: in Apps Script, **Project Settings → Script Properties**, delete `code`, then repeat step 6.
 
 ## Develop
 

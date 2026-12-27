@@ -99,15 +99,14 @@ function syncText(prev, next) {
 function applyOp(input, op, role) {
   const trip = JSON.parse(JSON.stringify(input));
   const organiser = role === 'organiser';
+  if (!organiser) throw new OpError('forbidden'); // the family link only views
   if (op.type === 'lock') {
-    if (!organiser) throw new OpError('forbidden');
     trip.locked = op.locked === true;
     return { trip, what: { act: trip.locked ? 'lock' : 'unlock' } };
   }
   if (trip.locked) throw new OpError('locked');
   switch (op.type) {
     case 'replace': {
-      if (!organiser) throw new OpError('forbidden');
       return { trip: { ...cleanTrip(op.trip), locked: false }, what: { act: 'replace' } };
     }
     case 'add': {

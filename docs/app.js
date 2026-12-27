@@ -21,7 +21,8 @@ const parts = (date) => { const [y, m, d] = date.split('-').map(Number); return 
 const dateText = (date) => { const p = parts(date); return S.lang === 'en' ? `${p.w} ${p.m}/${p.d}` : `${p.m}月${p.d}日（${p.w}）`; };
 const timeText = (x) => (x.time ? x.time + (x.end ? ' – ' + x.end : '') : '');
 const stamp = (ts) => { const d = new Date(ts); return `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
-const canEdit = () => S.trip && !S.trip.locked && !S.offline;
+const owner = () => S.role === 'organiser';
+const canEdit = () => S.trip && owner() && !S.trip.locked && !S.offline;
 const find = (id) => { for (const day of S.trip.days) { const item = day.items.find((x) => x.id === id); if (item) return { day, item }; } };
 const pending = (day) => {
   const undecided = day.items.some((x) => x.kind === 'stay') && !day.items.some((x) => x.kind === 'stay' && x.chosen);
@@ -67,8 +68,8 @@ function home() {
   const when = left > 0 ? t('daysLeft', left) : now >= 0 ? `${t('today')} ${t('dayN', now + 1)}` : t('ended');
   return `<div class="sign"><div><h1>${esc(tx(T.title))}</h1><p>${esc(dateText(T.days[0].date))} – ${esc(dateText(last))}</p>
       <p class="foot"><b>${esc(when)}</b></p></div></div>
-    ${T.locked ? `<p class="state ok">${ic('lock')}${t('locked')}</p>` : `<p class="state">${ic('edit')}${t('planning')}</p>`}
-    ${n && !T.locked ? `<button type="button" class="todo" data-act="todo"><span>${t('pendingN', n)}</span><span>${t('see')}</span></button>` : ''}
+    ${T.locked ? `<p class="state ok">${ic('lock')}${t('locked')}</p>` : `<p class="state">${ic('edit')}${t(owner() ? 'planning' : 'planningView')}</p>`}
+    ${n && canEdit() ? `<button type="button" class="todo" data-act="todo"><span>${t('pendingN', n)}</span><span>${t('see')}</span></button>` : ''}
     <ol class="road">${T.days.map((d, i) => {
       const p = parts(d.date), st = staysOn(T, i), pn = pending(d);
       const hotel = st.chosen.length ? st.chosen.map((x) => tx(x.title)).join('、') : st.options.length ? t('undecided') : '';
@@ -100,13 +101,13 @@ function stays({ chosen, options }) {
 }
 
 function bookings() {
-  const T = S.trip, only = S.filter === 'todo' && !T.locked;
+  const T = S.trip, only = S.filter === 'todo' && canEdit();
   const rows = T.days.flatMap((day) => day.items.map((x) => ({ day, x })))
     .filter(({ day, x }) => !isDropped(day, x) && (only ? x.status === 'todo' : x.status !== 'na' || x.resv));
   const groups = ['flight', 'stay', 'car', 'food', 'other'];
   const of = (x) => (groups.includes(x.kind) ? x.kind : 'other');
   return `<div class="page"><h1 style="margin-top:16px">${t('bookings')}</h1>
-    ${T.locked ? '' : `<div class="seg">${['all', 'todo'].map((f) => `<button type="button" data-act="filter" data-arg="${f}" aria-pressed="${S.filter === f}">${t(f === 'all' ? 'all' : 'onlyTodo')}</button>`).join('')}</div>`}
+    ${!canEdit() ? '' : `<div class="seg">${['all', 'todo'].map((f) => `<button type="button" data-act="filter" data-arg="${f}" aria-pressed="${S.filter === f}">${t(f === 'all' ? 'all' : 'onlyTodo')}</button>`).join('')}</div>`}
     ${groups.map((g) => { const r = rows.filter(({ x }) => of(x) === g); return r.length ? `<h2 class="sec">${ic(g)}${t('g_' + g)}</h2>${r.map(({ day, x }) => rowOf(x, { day, number: true })).join('')}` : ''; }).join('')}
     ${rows.length ? '' : `<p class="center state ok">${ic('ok')}${t('allDone')}</p>`}</div>`;
 }
@@ -134,7 +135,6 @@ const backBtn = () => `<button type="button" class="backbtn" data-act="back">${i
 /* ---------- forms ---------- */
 const field = (name, label, value, o = {}) => `<label class="field"><span>${t(label)}</span>${o.help ? `<small>${t(o.help)}</small>` : ''}
   ${o.area ? `<textarea name="${name}" rows="3" maxlength="2000">${esc(value)}</textarea>` : `<input name="${name}" type="${o.type || 'text'}" value="${esc(value)}" maxlength="${o.max || 200}" ${o.attrs || ''}>`}</label>`;
-const whoField = () => (S.askWho ? field('who', 'f_who', store.get('who'), { help: 'f_whoHelp', max: 30, attrs: 'autocomplete="name"' }) : '');
 const saveBar = () => `<div class="savebar"><button type="button" class="btn" data-act="back">${t('cancel')}</button><button class="btn main">${t('save')}</button></div>`;
 const linkFields = (l, i) => `<div class="linkset" data-link>${field('url' + i, 'f_link', l.url, { max: 1000, attrs: 'inputmode="url" autocapitalize="off"' })}
   ${i || tx(l.label) ? field('lab' + i, 'f_linkName', tx(l.label)) : ''}</div>`;
@@ -156,14 +156,13 @@ function editPage() {
     <div class="stack" style="margin-top:0">${btn('morelink', t('f_moreLink'), { icon: 'plus' })}</div>
     ${field('note', 'note', x.note, { area: true, help: 'f_private' })}
     <details><summary>${t('f_otherNames')}</summary>${field('ja', 'f_ja', x.title.ja)}${field('en', 'f_en', x.title.en)}</details>
-    ${whoField()}
     ${isNew ? '' : `<div class="stack"><div class="pair">${btn('up', t('up'))}${btn('down', t('down'))}</div>${btn('del', t('del'), { cls: 'red' })}</div>`}
     ${saveBar()}</form>`;
 }
 function editDayPage() {
   const d = S.form.day;
   return `${backBtn()}<form id="form" novalidate><h1>${esc(dateText(d.date))} ${t('editDay')}</h1><div id="err" role="alert"></div>
-    ${field('from', 'f_from', d.from.zh)}${field('to', 'f_to', d.to.zh)}${field('km', 'f_km', d.km, { max: 20 })}${whoField()}${saveBar()}</form>`;
+    ${field('from', 'f_from', d.from.zh)}${field('to', 'f_to', d.to.zh)}${field('km', 'f_km', d.km, { max: 20 })}${saveBar()}</form>`;
 }
 function syncKind() {
   const k = document.querySelector('#form [name=kind]')?.value;
@@ -171,36 +170,32 @@ function syncKind() {
 }
 
 function settings() {
-  const org = S.role === 'organiser', T = S.trip;
+  const T = S.trip;
   return `<div class="page"><h1 style="margin-top:16px">${t('more')}</h1>
     <h2 class="sec">${t('textSize')}</h2><div class="seg" style="margin-top:14px">${[0, 1, 2].map((n) => `<button type="button" data-act="size" data-arg="${n}" aria-pressed="${S.size === String(n)}">${t('s' + n)}</button>`).join('')}</div>
-    <h2 class="sec">${t('organiser')}</h2>
-    ${!org ? `<form id="login" class="stack"><p>${t('orgHelp')}</p><div id="err" role="alert"></div>${field('code', 'code', '', { type: 'password', attrs: 'autocomplete="current-password"' })}<button class="btn">${t('signIn')}</button></form>` : `
-      <div class="stack"><p>${t(T.locked ? 'unlockH' : 'lockH')}</p>${btn('lock', t(T.locked ? 'unlockT' : 'lockT'), { icon: 'lock', cls: 'main' })}</div>
-      <h2 class="sec">${t('invite')}</h2><div class="stack"><p>${t('inviteH')}</p>${btn('invite', t('inviteCopy'))}<p id="inv" class="hint"></p>${btn('reinvite', t('inviteReset'))}</div>
-      <h2 class="sec">${t('history')}</h2><div class="stack">${btn('history', t('history'))}</div>
-      <h2 class="sec">${t('backup')}</h2><div class="stack">${demo ? '' : btn('download', t('download'))}${T.locked ? '' : `${btn('pickfile', t('upload'))}<input type="file" id="file" accept=".json,application/json" hidden>`}</div>
-      ${demo ? '' : `<div class="stack">${btn('signout', t('signOut'))}</div>`}`}</div>`;
+    ${!owner() ? '' : `
+      <h2 class="sec">${t('invite')}</h2><div class="stack"><p>${t('inviteH')}</p>${btn('invite', t('inviteCopy'), { cls: 'main' })}<p id="inv" class="hint"></p></div>
+      <h2 class="sec">${t('lockT')}</h2><div class="stack"><p>${t(T.locked ? 'unlockH' : 'lockH')}</p>${btn('lock', t(T.locked ? 'unlockT' : 'lockT'), { icon: 'lock' })}</div>
+      <h2 class="sec">${t('history')}</h2><div class="stack">${btn('history', t('historySee'))}</div>`}</div>`;
 }
 function historyPage() {
   const list = S.extra.history || [];
   return `${backBtn()}<div class="page"><h1>${t('history')}</h1><ol class="log">${list.map((h, i) => `<li><p><b>${esc(t('a_' + h.what.act))}</b> ${esc(h.what.ts ? stamp(h.what.ts) : h.what.name || '')}</p>
     <p class="d">${stamp(h.ts)} ${esc(h.who)}</p>${i && !S.trip.locked ? `<button type="button" class="mini" data-act="restore" data-arg="${h.rev}">${t('restore')}</button>` : ''}</li>`).join('')}</ol></div>`;
 }
-const setupPage = () => `<div class="page center"><h1>${t('setupT')}</h1><p>${t('setupH')}</p><form id="setup" class="stack"><div id="err" role="alert"></div>
-  <label class="field"><span>${t('setupFile')}</span><input type="file" name="file" accept=".json,application/json"></label>
-  ${field('code', 'code', '', { type: 'password', attrs: 'autocomplete="new-password"' })}<button class="btn main">${t('setupGo')}</button></form></div>`;
-const gatePage = () => `<div class="page center"><h1>${t('gateT')}</h1><p>${t('gateH')}</p>
-  <details><summary>${t('organiser')}</summary><form id="login"><div id="err" role="alert"></div>${field('code', 'code', '', { type: 'password', attrs: 'autocomplete="current-password"' })}<button class="btn">${t('signIn')}</button></form></details></div>`;
+// Shown only before the itinerary has been put in.
+const setupPage = () => `<div class="page center"><h1>${t('setupT')}</h1><form id="setup" class="stack"><div id="err" role="alert"></div>
+  <label class="field"><span>${t('setupPaste')}</span><textarea name="trip" rows="8"></textarea></label><button class="btn main">${t('setupGo')}</button></form></div>`;
+const gatePage = () => `<div class="page center"><h1>${t('gateT')}</h1><p>${t('gateH')}</p></div>`;
 
 /* ---------- drawing ---------- */
 const PAGES = { home, day: dayPage, book: bookings, more: settings, item: itemPage, edit: editPage, editday: editDayPage, history: historyPage };
-const TABS = [['home', 'overview'], ['day', 'daily'], ['book', 'bookings'], ['more', 'more']];
+const TABS = [['home', 'overview'], ['book', 'bookings'], ['more', 'more']];
 function draw({ top = false } = {}) {
   t = words(S.lang);
   document.documentElement.lang = { zh: 'zh-Hant', ja: 'ja', en: 'en' }[S.lang];
   document.documentElement.dataset.size = S.size;
-  const live = S.screen === 'ready', v = S.nav.v, tab = S.nav.tab || v;
+  const live = S.screen === 'ready', v = S.nav.v, tab = S.nav.v === 'day' || S.nav.tab === 'day' ? 'home' : S.nav.tab || v;
   const editing = v === 'edit' || v === 'editday';
   const langs = `<div class="langs">${[['zh', '中文', 'zh-Hant'], ['ja', '日本語', 'ja'], ['en', 'English', 'en']].map(([k, n, l]) => `<button type="button" lang="${l}" data-act="lang" data-arg="${k}" aria-pressed="${S.lang === k}">${n}</button>`).join('')}</div>`;
   const strip = live && v === 'day' ? `<nav class="strip" aria-label="${t('daily')}" style="grid-template-columns:repeat(${Math.min(7, S.trip.days.length)},1fr)">${S.trip.days.map((d, i) => { const p = parts(d.date); return `<button type="button" data-act="day" data-arg="${i}"${i === S.nav.d ? ' aria-current="date"' : ''} aria-label="${esc(dateText(d.date))}">${p.d}<small>${p.w}</small></button>`; }).join('')}</nav>` : '';
@@ -208,7 +203,7 @@ function draw({ top = false } = {}) {
     : S.screen === 'config' ? `<p class="center">${t('config')}</p>` : S.screen === 'error' ? `<div class="stack center"><p>${t('offline')}</p>${btn('retry', t('retry'))}</div>` : `<p class="center">${t('loading')}</p>`;
   const y = scrollY;
   app.innerHTML = `<header class="top">${langs}${strip}</header>${demo ? `<p class="bar">${t('demo')}</p>` : ''}${S.offline ? `<p class="bar" role="status">${t('offline')}</p>` : ''}
-    <main tabindex="-1">${body}</main>${live && !editing ? `<nav class="tabs"><div>${TABS.map(([k, w]) => `<button type="button" data-act="tab" data-arg="${k}"${tab === k ? ' aria-current="page"' : ''}>${ic(w)}${t(w)}</button>`).join('')}</div></nav>` : ''}`;
+    <main tabindex="-1">${body}</main>${live && !editing ? `<nav class="tabs"><div>${TABS.map(([k, w]) => `<button type="button" data-act="tab" data-arg="${k}"${tab === k ? ' aria-current="page"' : ''}>${ic(k === 'home' ? 'daily' : w)}${t(w)}</button>`).join('')}</div></nav>` : ''}`;
   if (live) document.title = tx(S.trip.title) || document.title;
   syncKind();
   if (top) app.querySelector('main').focus({ preventScroll: true });
@@ -264,7 +259,7 @@ addEventListener('popstate', async (e) => {
 /* ---------- data ---------- */
 function accept(d) {
   S.rev = d.rev; S.role = d.role; S.offline = false;
-  if (d.trip) { S.trip = d.trip; if (!demo) store.set('last', JSON.stringify({ trip: d.trip, rev: d.rev })); }
+  if (d.trip) { S.trip = d.trip; if (!demo) store.set('last', JSON.stringify({ trip: d.trip, rev: d.rev, role: d.role })); }
 }
 function clampNav() { if (S.nav.v === 'day') S.nav.d = Math.min(S.nav.d, S.trip.days.length - 1); }
 let started = false;
@@ -279,7 +274,7 @@ function start() {
 function openSaved() {
   try {
     const c = JSON.parse(store.get('last'));
-    if (c?.trip) { Object.assign(S, { trip: c.trip, rev: c.rev, screen: 'ready' }); start(); }
+    if (c?.trip) { Object.assign(S, { trip: c.trip, rev: c.rev, role: c.role, screen: 'ready' }); start(); }
   } catch { /* nothing saved yet */ }
 }
 async function load() {
@@ -290,19 +285,15 @@ async function load() {
     else { accept(d); S.screen = 'ready'; }
   } catch (e) {
     if (e.code === 'config') S.screen = 'config';
-    else if (e.code === 'auth') {
-      if (store.get('org')) { store.set('org', ''); setToken(store.get('invite')); return load(); }
-      S.trip = null; S.screen = 'gate'; store.set('last', '');
-    } else {
-      S.offline = !!S.trip; S.screen = S.trip ? 'ready' : 'error';
-    }
+    else if (e.code === 'auth') { S.trip = null; S.screen = 'gate'; store.set('last', ''); }
+    else { S.offline = !!S.trip; S.screen = S.trip ? 'ready' : 'error'; }
   }
   if (S.screen === 'ready' && !started) return start();
   if (S.trip) clampNav();
   const busy = ['edit', 'editday'].includes(S.nav.v) && S.screen === 'ready' || app.contains(document.activeElement) && document.activeElement.matches('input,textarea,select') || document.querySelector('.ask');
   if (!busy && before !== S.rev + S.role + S.offline + S.screen) draw();
 }
-const send = async (op) => accept(await call('op', { op, who: store.get('who') }));
+const send = async (op) => accept(await call('op', { op }));
 async function quick(op, msg) {
   toast(t('saving'));
   try { await send(op); draw(); toast(msg || t('saved')); } catch (e) { toast(errText(e)); if (e.code !== 'net') load(); }
@@ -320,7 +311,6 @@ function readItem(form) {
     status: g('status'), resv: g('resv'), resvName: g('resvName'), phone: g('phone'), map: g('map'), note: g('note'), links };
 }
 async function submit(form, op) {
-  if (form.elements.who?.value.trim()) store.set('who', form.elements.who.value.trim());
   const b = form.querySelector('.main'); b.disabled = true; b.textContent = t('saving');
   try {
     await send(op); S.dirty = false; back(); toast(t('saved'));
@@ -331,14 +321,13 @@ async function submit(form, op) {
     S.dirty = false; await load(); back();
   }
 }
-const readFile = async (f) => { try { return JSON.parse(await f.text()); } catch { throw { code: 'bad_file' }; } };
 async function copyText(s) {
   try { await navigator.clipboard.writeText(s); return true; } catch {
     const a = Object.assign(document.createElement('textarea'), { value: s }); document.body.append(a); a.select();
     let ok = false; try { ok = document.execCommand('copy'); } catch { /* blocked */ } a.remove(); return ok;
   }
 }
-function openForm(nav, form) { S.form = form; S.dirty = false; S.askWho = !store.get('who') && !demo; go(nav); }
+function openForm(nav, form) { S.form = form; S.dirty = false; go(nav); }
 const inviteUrl = (k) => location.origin + location.pathname + '#' + k;
 
 /* ---------- actions ---------- */
@@ -357,13 +346,13 @@ const ACT = {
     }
   },
   size(a) { S.size = a; store.set('size', a); draw(); },
-  tab(a) { if (a === 'day') { const n = todayIndex(); go({ v: 'day', d: S.lastDay ?? (n < 0 ? 0 : n) }); } else {
+  tab(a) {
     if (a === 'book') S.filter = 'all';
     // iPhones only allow copying right after a tap, so have the link ready beforehand.
-    if (a === 'more' && S.role === 'organiser') call('invite').then((r) => { S.extra.invite = r.invite; }, () => {});
+    if (a === 'more' && owner()) call('invite').then((r) => { S.extra.invite = r.invite; }, () => {});
     go({ v: a });
-  } },
-  day(a) { S.lastDay = +a; go({ v: 'day', d: +a }); },
+  },
+  day(a) { go({ v: 'day', d: +a }); },
   todo() { S.filter = 'todo'; go({ v: 'book' }); },
   filter(a) { S.filter = a; draw(); },
   item(a) { go({ v: 'item', id: a, d: S.nav.d, tab: S.nav.tab || S.nav.v }); },
@@ -397,23 +386,12 @@ const ACT = {
   async invite() {
     try { const u = inviteUrl(S.extra.invite ||= (await call('invite')).invite); const ok = await copyText(u); document.getElementById('inv').textContent = u; toast(t(ok ? 'copied' : 'e_other')); } catch (e) { toast(errText(e)); }
   },
-  async reinvite() {
-    if (!(await ask(t('inviteResetAsk'), t('inviteReset'), { red: true }))) return;
-    try { document.getElementById('inv').textContent = inviteUrl(S.extra.invite = (await call('reinvite')).invite); toast(t('saved')); } catch (e) { toast(errText(e)); }
-  },
   async history() { try { S.extra.history = (await call('history')).list; go({ v: 'history', tab: 'more' }); } catch (e) { toast(errText(e)); } },
   async restore(a) {
     const h = S.extra.history.find((x) => x.rev === +a);
     if (!(await ask(t('restoreAsk', stamp(h.ts)), t('restore')))) return;
-    try { accept(await call('restore', { rev: +a, who: store.get('who') })); toast(t('restored')); back(); } catch (e) { toast(errText(e)); }
+    try { accept(await call('restore', { rev: +a })); toast(t('restored')); back(); } catch (e) { toast(errText(e)); }
   },
-  download() {
-    const u = URL.createObjectURL(new Blob([JSON.stringify(S.trip, null, 1)], { type: 'application/json' }));
-    Object.assign(document.createElement('a'), { href: u, download: `backup-${ymd(new Date())}.trip.json` }).click();
-    setTimeout(() => URL.revokeObjectURL(u), 5000);
-  },
-  pickfile() { document.getElementById('file').click(); },
-  signout() { store.set('org', ''); setToken(store.get('invite')); S.role = ''; load(); },
 };
 async function quickShift(by) {
   toast(t('saving'));
@@ -425,14 +403,8 @@ document.addEventListener('click', (e) => {
   if (b) ACT[b.dataset.act](b.dataset.arg);
 });
 document.addEventListener('input', (e) => { if (e.target.form?.id === 'form') S.dirty = true; });
-document.addEventListener('change', async (e) => {
+document.addEventListener('change', (e) => {
   if (e.target.name === 'kind') syncKind();
-  if (e.target.id === 'file' && e.target.files[0]) {
-    try {
-      const trip = await readFile(e.target.files[0]); e.target.value = '';
-      if (await ask(t('uploadAsk'), t('ok'), { red: true })) quick({ type: 'replace', trip });
-    } catch (x) { toast(errText(x)); }
-  }
 });
 document.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -446,22 +418,27 @@ document.addEventListener('submit', async (e) => {
       if (!item.title.zh.trim()) throw { code: 'need_title' };
       await submit(f, { type: S.form.isNew ? 'add' : 'put', dayId: v('day'), item });
     } else {
-      let r;
-      if (f.id === 'setup') {
-        if (!f.elements.file.files[0]) throw { code: 'bad_file' };
-        r = await call('setup', { code: v('code'), trip: await readFile(f.elements.file.files[0]) });
-      } else r = await call('login', { code: v('code') });
-      store.set('org', r.token); setToken(r.token); document.activeElement?.blur(); await load();
+      let trip; try { trip = JSON.parse(v('trip')); } catch { throw { code: 'bad_file' }; }
+      // No password to remember: the private link that comes back is the key.
+      const code = [...crypto.getRandomValues(new Uint8Array(24))].map((n) => n.toString(16).padStart(2, '0')).join('');
+      const key = (await call('setup', { code, trip })).token;
+      document.activeElement?.blur(); location.hash = key;
     }
   } catch (x) { showErr(x); }
 });
 
 /* ---------- start ---------- */
-// The invite key stays in the address so a bookmark or home-screen icon keeps working.
-const readInvite = () => { const k = location.hash.slice(1); if (!demo && /^[a-f\d]{32}$/.test(k)) store.set('invite', k); };
-readInvite();
-setToken(store.get('org') || store.get('invite'));
-addEventListener('hashchange', () => { readInvite(); if (!store.get('org')) setToken(store.get('invite')); load(); });
+// The key stays in the address so a bookmark or home-screen icon keeps working.
+function readKey() {
+  const k = location.hash.slice(1);
+  if (!demo && /^[a-f\d]{32}$/.test(k)) {
+    if (k !== store.get('key')) store.set('last', '');
+    store.set('key', k);
+  }
+  setToken(store.get('key'));
+}
+readKey();
+addEventListener('hashchange', () => { readKey(); load(); });
 addEventListener('beforeunload', (e) => { if (S.dirty) e.preventDefault(); });
 if (!demo && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 draw(); if (!demo) openSaved(); load();
