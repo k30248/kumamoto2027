@@ -10,7 +10,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
 a{color:var(--blue)}
 :focus-visible{outline:4px solid var(--yellow);outline-offset:2px;box-shadow:0 0 0 2px var(--ink)}
-svg:not(.leaflet-zoom-animated){width:1.4em;height:1.4em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+svg{width:1.3em;height:1.3em;flex:none;fill:currentColor}
 #app{max-width:40rem;margin:auto;min-height:100vh;padding-bottom:calc(5.2rem + env(safe-area-inset-bottom))}
 main{padding:0 16px 1.5rem}main:focus{outline:0;box-shadow:none}
 
@@ -60,21 +60,12 @@ img.gone{visibility:hidden}
 .hotel h3{font-size:1.25rem;line-height:1.3}.hotel p[lang]{color:var(--soft)}
 .hotel .pic{position:relative;display:block;width:calc(100% + 28px);max-width:none;margin:0 -14px 4px;height:12rem;padding:0;border:0;background:var(--deep);overflow:hidden}
 .hotel .pic>img{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
-.mini-map{position:absolute;inset:0;background:#e9edf0;overflow:hidden}
-.mini-map img{position:absolute;width:256px;height:256px;max-width:none}
-.mini-map .pin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;background:var(--blue);border:3px solid #fff;color:#fff;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.35)}
-.mini-map small{position:absolute;right:0;bottom:0;background:rgba(255,255,255,.85);color:#333;font-size:11px;padding:1px 6px}
-
 /* Map */
 .v-map{padding:0}
 .mapwrap{position:fixed;inset:0 0 calc(64px + env(safe-area-inset-bottom));max-width:40rem;margin:auto;display:flex;flex-direction:column}
-#map{flex:1;z-index:0;background:#e9edf0;font:inherit}
 .chips{flex:none;display:flex;gap:8px;overflow-x:auto;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:#fff;border-bottom:1px solid var(--line)}
 .chips button{flex:none;min-height:48px;min-width:56px;padding:0 12px;border:2px solid var(--blue);border-radius:24px;background:#fff;color:var(--blue);font-weight:700;font-size:18px}
 .chips [aria-pressed=true]{background:var(--blue);color:#fff}
-.mk{display:grid;place-items:center;border-radius:10px;background:var(--blue);border:3px solid #fff;color:#fff;font-size:19px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
-.mk.bed{border-radius:50%;background:#fff;border-color:var(--blue);color:var(--blue)}.mk.bed svg{width:24px;height:24px}
-.pop{font-size:17px;line-height:1.4}.pop img{display:block;width:100%;height:120px;object-fit:cover;border-radius:8px;margin-bottom:8px}.pop p{margin:2px 0 10px!important}.pop .btn{min-height:48px;font-size:17px;color:#fff}
 .bar{padding:8px 16px;font-size:.85rem;font-weight:600;background:var(--yellow)}
 
 .tabs{position:fixed;z-index:6;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
@@ -93,8 +84,9 @@ img.gone{visibility:hidden}
 /* Day and booking rows */
 h2.sec{font-size:1.15rem;margin:26px 0 4px;padding-bottom:8px;border-bottom:3px solid var(--blue);display:flex;gap:.5rem;align-items:center}
 .row{width:100%;display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:14px 0;min-height:76px}
-.ico{width:44px;height:44px;border-radius:8px;background:var(--wash);color:var(--blue);display:grid;place-items:center}
-.ico svg{width:26px;height:26px}
+.ico{width:44px;height:44px;border-radius:50%;background:#5f6b78;color:#fff;display:grid;place-items:center;flex:none}
+.ico svg{width:24px;height:24px}
+.k-food{background:#d95f02}.k-stay{background:#5b46b8}.k-sight{background:#0b7f74}.k-shop{background:#b8336a}.k-flight{background:#1a6fd0}.k-car{background:#37474f}.k-move{background:#37474f}
 .row .t{display:block;font-weight:700;font-size:1.05rem;color:var(--blue)}
 .row .n{display:block;font-weight:600;font-size:1.08rem;line-height:1.35}
 .row .d{display:block;color:var(--soft);font-size:.88rem}
@@ -154,7 +146,18 @@ fieldset{border:0;margin:0 0 18px;padding:0}
 .nw{white-space:nowrap}
 .hero h1{word-break:keep-all}
 .hero+.item{padding-top:16px}
-.leaflet-marker-icon.mk{display:grid;line-height:1}
-.leaflet-container .leaflet-control-attribution{font-size:11px}
-.leaflet-touch .leaflet-bar a,.leaflet-bar a{width:46px!important;height:46px!important;line-height:44px!important;font-size:26px!important}
 .chips{scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+h2.sec{gap:.6rem;align-items:center}h2.sec .ico{width:36px;height:36px}h2.sec .ico svg{width:20px;height:20px}
+.pills{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.btn.pill{width:auto;min-height:44px;padding:4px 16px;border-width:1.5px;border-color:var(--line);border-radius:22px;font-size:.92rem;gap:.4rem;color:var(--ink)}
+.btn.pill svg{color:var(--blue)}.btn.pill.main{border-color:var(--blue);color:#fff}.btn.pill.main svg{color:#fff}
+.opt .btn.pill{margin-left:56px}
+.hotel{gap:4px}.hotel .btn{width:auto}.hotel .pic{height:13rem;margin-bottom:8px}
+.name{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;padding:4px 0;border:0;background:none;text-align:left}.name svg{color:var(--blue)}
+iframe{display:block;width:100%;height:100%;border:0;background:#e8eaed}
+.gmap{position:relative;flex:1;min-height:0}.gmap.small{height:15rem;border-radius:14px;overflow:hidden;margin:16px 0}
+.gmap>.pill{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);box-shadow:0 2px 10px rgba(0,0,0,.35)}
+.stops{flex:none;display:flex;gap:10px;overflow-x:auto;padding:10px 12px;scrollbar-width:none;border-top:1px solid var(--line)}
+.stops li{flex:none}.stops button{display:flex;align-items:center;gap:10px;width:13.5rem;min-height:68px;padding:6px 10px 6px 6px;border:1px solid var(--line);border-radius:12px;background:#fff;text-align:left;font-size:.88rem;line-height:1.3}
+.stops img{width:56px;height:56px;border-radius:8px;object-fit:cover;flex:none}.stops b{color:var(--blue)}
+.stops span:last-child{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}

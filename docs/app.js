@@ -1,4 +1,5 @@
 import { KINDS, STATUSES, staysOn, isDropped, mapUrl, safeUrl } from './core.js';
+import { ICONS } from './icons.js';
 import { words, hasWord, WEEK } from './i18n.js';
 import { call, setToken, demo } from './net.js';
 
@@ -32,24 +33,13 @@ const pending = (day) => {
 const allPending = () => S.trip.days.reduce((n, d) => n + pending(d), 0);
 const todayIndex = () => S.trip.days.findIndex((d) => d.date === ymd(new Date()));
 
-const P = {
-  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', maptab: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>', daily: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
-  bookings: '<path d="M4 5h16v4a3 3 0 0 0 0 6v4H4v-4a3 3 0 0 0 0-6z"/><path d="M14 6v12" stroke-dasharray="2 3"/>', more: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
-  flight: '<path d="M21 4c-1-1-3-1-4 1l-3 4-9-3-2 2 7 4-3 4-3-.5L3 17l4 1 1 4 1.5-1-.5-3 4-3 4 7 2-2-3-9 4-3c1.5-1 2-3 1-4z"/>',
-  car: '<path d="M3 13l2-6a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l2 6v5H3zM3 13h18"/><circle cx="7.5" cy="18" r="2"/><circle cx="16.5" cy="18" r="2"/>',
-  move: '<path d="M5 20V10a4 4 0 0 1 4-4h10M15 2l4 4-4 4"/>', food: '<path d="M7 3v18M4 3v5a3 3 0 0 0 6 0V3M17 21v-7h-3c0-6 1-10 3-11z"/>',
-  sight: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>', shop: '<path d="M5 8h14l1 13H4zM8 8a4 4 0 0 1 8 0"/>',
-  stay: '<path d="M3 19V6M3 16h18v3M21 16v-3a3 3 0 0 0-3-3h-8v6"/><circle cx="6.5" cy="11.5" r="1.5"/>', other: '<circle cx="12" cy="12" r="8"/><path d="M12 8v5M12 16v.1"/>',
-  go: '<path d="m9 5 7 7-7 7"/>', back: '<path d="m15 5-7 7 7 7"/>', map: '<path d="M12 21s7-6 7-12a7 7 0 0 0-14 0c0 6 7 12 7 12z"/><circle cx="12" cy="9" r="2.5"/>',
-  call: '<path d="M6 3h3l2 5-2.5 2a12 12 0 0 0 5.5 5.5L16 13l5 2v3a3 3 0 0 1-3 3A15 15 0 0 1 3 6a3 3 0 0 1 3-3z"/>', web: '<path d="M14 4h6v6M20 4l-9 9M18 14v6H4V6h6"/>',
-  plus: '<path d="M12 5v14M5 12h14"/>', edit: '<path d="M4 20l1-5L16 4l4 4L9 19z"/>', lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>', ok: '<path d="m4 12 5 6L20 6"/>',
-};
-const ic = (n) => `<svg viewBox="0 0 24 24" aria-hidden="true">${P[n]}</svg>`;
-const arrow = '<svg viewBox="0 0 24 40" aria-hidden="true"><path d="M12 38V4M3 14l9-10 9 10"/></svg>';
+const ic = (n) => `<svg viewBox="0 0 256 256" aria-hidden="true">${ICONS[n]}</svg>`;
 const btn = (act, label, { icon, cls = '', arg = '' } = {}) =>
   `<button type="button" class="btn ${cls}" data-act="${act}" data-arg="${esc(arg)}">${icon ? ic(icon) : ''}${esc(label)}</button>`;
 const link = (href, label, icon, cls = '') =>
   `<a class="btn ${cls}" href="${esc(href)}"${href.startsWith('tel:') ? '' : ' target="_blank" rel="noopener noreferrer"'}>${ic(icon)}${esc(label)}</a>`;
+const pill = (href, label, icon, cls = '') => link(href, label, icon, 'pill ' + cls);
+const badge = (k) => `<span class="ico k-${k}">${ic(k)}</span>`;
 const tag = (x) => (x.status === 'na' ? '' : `<span class="tag ${x.status}-t">${t(x.status)}</span>`);
 
 // A photo and a map position travel with an item as two specially named links,
@@ -70,18 +60,12 @@ function credit(p) {
   return `<p class="credit">${f ? `<a href="https://commons.wikimedia.org/wiki/File:${esc(f[1])}" target="_blank" rel="noopener noreferrer">${esc(t('photoBy', p.label.en))}</a>` : esc(t('photoBy', p.label.en))}</p>`;
 }
 const dayPhoto = (d) => { const has = d.items.filter(photoOf), best = has.find((x) => x.kind === 'sight') || has.find((x) => x.kind !== 'stay') || has[0]; return best && photoOf(best); };
-const TILE = 'https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png';
-// A small still map, for places without a photo.
-function miniMap({ lat, lng, rough }) {
-  const z = rough ? 12 : 16, n = 2 ** z, r = (lat * Math.PI) / 180;
-  const x = ((lng + 180) / 360) * n, y = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n;
-  let out = '';
-  for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) {
-    const tx0 = Math.floor(x) + i, ty0 = Math.floor(y) + j;
-    out += `<img src="${TILE.replace('{z}', z).replace('{x}', tx0).replace('{y}', ty0)}" alt="" loading="lazy" style="left:calc(50% + ${Math.round((tx0 - x) * 256)}px);top:calc(50% + ${Math.round((ty0 - y) * 256)}px)">`;
-  }
-  return `<span class="mini-map">${out}${rough ? '' : `<span class="pin">${ic('stay')}</span>`}<small>国土地理院</small></span>`;
-}
+// Google Maps, embedded. Coordinates are used when known, since names can be ambiguous.
+const spot = (x) => { const g = geoOf(x); return g && !g.rough ? `${g.lat},${g.lng}` : /^https?:/i.test(x.map) ? '' : x.map; };
+const HL = { zh: 'zh-TW', ja: 'ja', en: 'en' };
+const frame = (query, title) => `<iframe src="${esc(`https://www.google.com/maps?${query}&hl=${HL[S.lang]}&output=embed`)}" title="${esc(title)}" loading="lazy" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>`;
+const placeMap = (x) => frame(`q=${encodeURIComponent(x.map || spot(x))}&z=15`, tx(x.title));
+const blank = (d) => `<span class="road-art">${ic(d?.items.some((x) => x.kind === 'flight') ? 'flight' : 'move')}</span>`;
 const plate = (date) => { const p = parts(date); return `<span class="date">${p.m}/${p.d}<small>${p.w}</small></span>`; };
 /** A big photo card. */
 function photoCard(x, day) {
@@ -92,7 +76,7 @@ function photoCard(x, day) {
 /* ---------- pages ---------- */
 function rowOf(x, { day, number } = {}) {
   const time = timeText(x);
-  return `<button type="button" class="row" data-act="item" data-arg="${x.id}"><span class="ico">${ic(x.kind)}</span><span>
+  return `<button type="button" class="row" data-act="item" data-arg="${x.id}">${badge(x.kind)}<span>
     ${day || time ? `<span class="t">${day ? esc(dateText(day.date)) + ' ' : ''}<span class="nw">${esc(time)}</span></span>` : ''}
     <span class="n">${esc(tx(x.title))}</span>
     ${number && x.resv ? `<span class="num">${esc(x.resv)}</span>` : ''}${tag(x)}</span><span class="go">${ic('go')}</span></button>`;
@@ -109,7 +93,7 @@ function home() {
     <ol class="days">${T.days.map((d, i) => {
       const st = staysOn(T, i), p = dayPhoto(d);
       const hotel = st.chosen.length ? st.chosen.map((x) => tx(x.title)).join('、') : st.options.length ? t('undecided') : '';
-      return `<li><button type="button" class="card${i === now ? ' now' : ''}" data-act="day" data-arg="${i}">${p ? img(p.url) : `<span class="road-art">${arrow}</span>`}<span class="shade">${plate(d.date)}
+      return `<li><button type="button" class="card${i === now ? ' now' : ''}" data-act="day" data-arg="${i}">${p ? img(p.url) : blank(d)}<span class="shade">${plate(d.date)}
         <span class="on"><span class="big">${esc(tx(d.to))}</span>${hotel ? `<span class="sub">${ic('stay')}${esc(hotel)}</span>` : ''}</span></span></button></li>`;
     }).join('')}</ol>`;
 }
@@ -118,12 +102,12 @@ function dayPage() {
   const T = S.trip, i = S.nav.d, d = T.days[i], st = staysOn(T, i), p = dayPhoto(d);
   const plans = d.items.filter((x) => x.kind !== 'stay');
   const same = !tx(d.from) || tx(d.from) === tx(d.to);
-  return `<section class="hero">${p ? img(p.url, '', true) : `<span class="road-art">${arrow}</span>`}<div class="shade"><div class="on"><p>${esc(dateText(d.date))}</p><h1>${esc(tx(d.to))}</h1>
+  return `<section class="hero">${p ? img(p.url, '', true) : blank(d)}<div class="shade"><div class="on"><p>${esc(dateText(d.date))}</p><h1>${esc(tx(d.to))}</h1>
       ${same && !d.km ? '' : `<p>${same ? '' : esc(t('fromPlace', tx(d.from)))} ${d.km ? `<b>${esc(d.km)}</b>` : ''}</p>`}</div></div></section>
     <nav class="strip" aria-label="${t('daily')}" style="grid-template-columns:repeat(${Math.min(7, T.days.length)},1fr)">${T.days.map((x, k) => { const q = parts(x.date); return `<button type="button" data-act="day" data-arg="${k}"${k === i ? ' aria-current="date"' : ''} aria-label="${esc(dateText(x.date))}">${q.d}<small>${q.w}</small></button>`; }).join('')}</nav>
     <div class="plan">${plans.map((x) => (photoOf(x) ? photoCard(x) : rowOf(x))).join('') || `<p class="center">${t('nothing')}</p>`}</div>
     ${canEdit() ? `<div class="stack">${btn('add', t('addItem'), { icon: 'plus', arg: d.id })}</div>` : ''}
-    ${st.chosen.length || st.options.length ? `<h2 class="sec">${ic('stay')}${t('tonight')}</h2>${stays(st)}` : ''}
+    ${st.chosen.length || st.options.length ? `<h2 class="sec">${badge('stay')}${t('tonight')}</h2>${stays(st)}` : ''}
     <div class="stack"><div class="pair">
       ${i > 0 ? btn('day', t('prevDay'), { icon: 'back', arg: i - 1 }) : '<span></span>'}
       ${i < T.days.length - 1 ? btn('day', t('nextDay'), { cls: 'main', arg: i + 1 }) : ''}</div>
@@ -136,15 +120,14 @@ function sightsPage() {
   const food = all.filter(({ x }) => x.kind === 'food');
   const list = (r) => r.map(({ day, x }) => (photoOf(x) ? photoCard(x, day) : rowOf(x, { day }))).join('');
   return `<div class="page"><h1 class="title">${t('sights')}</h1><div class="plan">${list(sights) || `<p class="center">${t('nothing')}</p>`}</div>
-    ${food.length ? `<h2 class="sec">${ic('food')}${t('g_food')}</h2><div class="plan">${list(food)}</div>` : ''}</div>`;
+    ${food.length ? `<h2 class="sec">${badge('food')}${t('g_food')}</h2><div class="plan">${list(food)}</div>` : ''}</div>`;
 }
 
 function hotelCard(x, { choice } = {}) {
-  const p = photoOf(x), g = geoOf(x), map = mapUrl(x.map), web = webLinks(x)[0];
-  return `<article class="hotel"><button type="button" class="pic" data-act="item" data-arg="${x.id}" aria-label="${esc(tx(x.title))}">${p ? img(p.url) : g ? miniMap(g) : `<span class="road-art">${ic('stay')}</span>`}</button>
-    <h3>${esc(tx(x.title))}</h3>${x.title.ja && x.title.ja !== tx(x.title) ? `<p lang="ja">${esc(x.title.ja)}</p>` : ''}${x.resv ? `<p class="num">${esc(x.resv)}</p>` : ''}${tag(x)}
-    <div class="pair">${map ? link(map, t('openMap'), 'map') : ''}${web ? link(web.url, t('website'), 'web') : ''}</div>
-    ${choice && canEdit() ? btn('choose', t('pickThis'), { arg: x.id, cls: 'main' }) : ''}</article>`;
+  const p = photoOf(x), map = mapUrl(x.map), web = webLinks(x)[0];
+  return `<article class="hotel">${p ? `<button type="button" class="pic" data-act="item" data-arg="${x.id}" aria-label="${esc(tx(x.title))}">${img(p.url)}</button>` : spot(x) ? `<div class="pic">${placeMap(x)}</div>` : ''}
+    <button type="button" class="name" data-act="item" data-arg="${x.id}"><h3>${esc(tx(x.title))}</h3>${ic('go')}</button>${x.title.ja && x.title.ja !== tx(x.title) ? `<p lang="ja">${esc(x.title.ja)}</p>` : ''}${x.resv ? `<p class="num">${esc(x.resv)}</p>` : ''}${x.status === 'done' ? tag(x) : ''}
+    <div class="pills">${map ? pill(map, t('maptab'), 'map') : ''}${web ? pill(web.url, t('website'), 'web') : ''}${choice && canEdit() ? btn('choose', t('pickThis'), { arg: x.id, cls: 'pill main', icon: 'ok' }) : ''}</div></article>`;
 }
 function hotelsPage() {
   const T = S.trip;
@@ -157,37 +140,29 @@ function hotelsPage() {
   }).join('')}</div>`;
 }
 
-const mapPage = () => `<div class="mapwrap"><div class="chips" role="group">${[-1, ...S.trip.days.keys()].map((k) => `<button type="button" data-act="mapday" data-arg="${k}" aria-pressed="${(S.mapDay ?? -1) === k}">${k < 0 ? t('all') : esc(`${parts(S.trip.days[k].date).m}/${parts(S.trip.days[k].date).d}`)}</button>`).join('')}</div><div id="map" aria-label="${t('maptab')}"></div></div>`;
-let leaflet;
-const loadLeaflet = () => (leaflet ||= new Promise((ok, bad) => {
-  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'vendor/leaflet.css' }));
-  const js = Object.assign(document.createElement('script'), { src: 'vendor/leaflet.js', onload: () => ok(window.L), onerror: () => { leaflet = null; bad(); } });
-  document.head.append(js);
-}));
-async function startMap() {
-  let L; try { L = await loadLeaflet(); } catch { return; }
-  const box = document.getElementById('map'); if (!box || box._leaflet_id) return;
-  const only = S.mapDay ?? -1, m = L.map(box, { zoomControl: false });
-  m.attributionControl.setPrefix(false);
-  L.control.zoom({ position: 'bottomright' }).addTo(m);
-  L.tileLayer(TILE, { minZoom: 5, maxZoom: 18, attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>' }).addTo(m);
-  const pts = [], road = [];
-  S.trip.days.forEach((d, i) => {
-    if (only >= 0 && only !== i) return;
-    for (const x of [...d.items.filter((y) => y.kind !== 'stay'), ...d.items.filter((y) => y.kind === 'stay')]) {
-      const g = geoOf(x); if (!g || isDropped(d, x)) continue;
-      const at = [g.lat, g.lng], stay = x.kind === 'stay', ph = photoOf(x);
-      pts.push(at); if (!stay || x.chosen) road.push(at);
-      L.marker(at, { title: tx(x.title), alt: tx(x.title), zIndexOffset: stay ? 0 : 500, icon: L.divIcon({ className: 'mk' + (stay ? ' bed' : ''), iconSize: [44, 44], iconAnchor: [22, 22], html: stay ? ic('stay') : `<b>${parts(d.date).d}</b>` }) }).addTo(m)
-        .bindPopup(`<div class="pop">${ph ? img(ph.url) : ''}<b>${esc(tx(x.title))}</b><p>${esc(dateText(d.date))}</p>${btn('item', t('details'), { arg: x.id, cls: 'main' })}</div>`, { maxWidth: 250, minWidth: 220, closeButton: false });
-    }
-  });
-  if (road.length > 1) L.polyline(road, { color: '#0a4a9b', weight: 4, opacity: 0.65, dashArray: '2 9', lineCap: 'round' }).addTo(m);
-  if (pts.length) m.fitBounds(pts, { padding: [48, 48], maxZoom: 15 }); else m.setView([33.1, 130.3], 8);
+/** The places to drive between on day i, starting from last night's hotel. */
+function stopsOn(i) {
+  const T = S.trip, d = T.days[i], out = [];
+  const plans = d.items.filter((x) => x.kind !== 'stay' && x.kind !== 'flight' && spot(x));
+  const real = plans.filter((x) => x.kind !== 'move' || photoOf(x));
+  if (i > 0) out.push(...staysOn(T, i - 1).chosen.slice(0, 1));
+  out.push(...(real.length ? real : plans), ...staysOn(T, i).chosen.slice(0, 1));
+  return out.filter((x, k) => spot(x) && (!k || (spot(x) !== spot(out[k - 1]) && x.map !== out[k - 1].map)));
+}
+/** One stop for each night, for the whole-trip map. */
+const wholeTrip = () => S.trip.days.map((d, i) => { const st = staysOn(S.trip, i); return st.chosen[0] || st.options[0]; }).filter((x, i, a) => x && spot(x) && x !== a[i - 1]);
+function mapPage() {
+  const k = S.mapDay ?? -1, stops = k < 0 ? wholeTrip() : stopsOn(k), at = stops.map(spot).map(encodeURIComponent);
+  const title = t('maptab');
+  const map = !at.length ? `<p class="center">${t('nothing')}</p>` : at.length === 1 ? frame(`q=${at[0]}&z=14`, title) : frame(`saddr=${at[0]}&daddr=${at.slice(1).join('+to:')}&dirflg=d`, title);
+  const open = at.length > 1 ? `https://www.google.com/maps/dir/?api=1&origin=${at[0]}&destination=${at[at.length - 1]}${at.length > 2 ? `&waypoints=${at.slice(1, -1).join('%7C')}` : ''}&travelmode=driving` : at.length ? `https://www.google.com/maps/search/?api=1&query=${at[0]}` : '';
+  return `<div class="mapwrap"><div class="chips" role="group">${[-1, ...S.trip.days.keys()].map((n) => `<button type="button" data-act="mapday" data-arg="${n}" aria-pressed="${k === n}">${n < 0 ? t('wholeTrip') : esc(`${parts(S.trip.days[n].date).m}/${parts(S.trip.days[n].date).d}`)}</button>`).join('')}</div>
+    <div class="gmap">${map}${open ? pill(open, t('openGoogle'), 'route', 'main') : ''}</div>
+    <ol class="stops">${stops.map((x, n) => `<li><button type="button" data-act="item" data-arg="${x.id}">${photoOf(x) ? img(photoOf(x).url) : badge(x.kind)}<span><b>${String.fromCharCode(65 + n)}</b> ${esc(tx(x.title))}</span></button></li>`).join('')}</ol></div>`;
 }
 
 function stays({ chosen, options }) {
-  const opt = (x) => `<div class="opt">${rowOf(x)}${canEdit() ? btn('choose', t('pickThis'), { arg: x.id }) : ''}</div>`;
+  const opt = (x) => `<div class="opt">${rowOf(x)}${canEdit() ? btn('choose', t('pickThis'), { arg: x.id, cls: 'pill', icon: 'ok' }) : ''}</div>`;
   if (!chosen.length) return `<div class="options"><p>${t('pickHotel', options.length)}</p>${options.map(opt).join('')}</div>`;
   return chosen.map((x) => rowOf(x)).join('')
     + (options.length && !S.trip.locked ? `<details><summary>${t('others')}</summary>${options.map(opt).join('')}</details>` : '');
@@ -201,7 +176,7 @@ function bookings() {
   const of = (x) => (groups.includes(x.kind) ? x.kind : 'other');
   return `<div class="page"><h1 class="title">${t('bookings')}</h1>
     ${!canEdit() ? '' : `<div class="seg">${['all', 'todo'].map((f) => `<button type="button" data-act="filter" data-arg="${f}" aria-pressed="${S.filter === f}">${t(f === 'all' ? 'all' : 'onlyTodo')}</button>`).join('')}</div>`}
-    ${groups.map((g) => { const r = rows.filter(({ x }) => of(x) === g); return r.length ? `<h2 class="sec">${ic(g)}${t('g_' + g)}</h2>${r.map(({ day, x }) => rowOf(x, { day, number: true })).join('')}` : ''; }).join('')}
+    ${groups.map((g) => { const r = rows.filter(({ x }) => of(x) === g); return r.length ? `<h2 class="sec">${badge(g)}${t('g_' + g)}</h2>${r.map(({ day, x }) => rowOf(x, { day, number: true })).join('')}` : ''; }).join('')}
     ${rows.length ? '' : `<p class="center state ok">${ic('ok')}${t('allDone')}</p>`}</div>`;
 }
 
@@ -214,9 +189,10 @@ function itemPage() {
   const books = x.status !== 'na' || x.resv;
   const ph = photoOf(x);
   return `${ph ? `<section class="hero">${img(ph.url, tx(x.title), true)}</section>` : backBtn()}<article class="item"><p class="when">${esc(dateText(day.date))} ${esc(timeText(x))}</p><h1>${esc(tx(x.title))}</h1>${tag(x)}
-    <div class="stack">${map ? link(map, t('openMap'), 'map', 'main') : ''}${tel ? link('tel:' + tel, t('call'), 'call') : ''}
-      ${webLinks(x).map((l) => link(l.url, tx(l.label) || t('website'), 'web')).join('')}
-      ${x.kind === 'stay' && canEdit() ? (x.chosen ? (day.items.filter((y) => y.kind === 'stay').length > 1 ? btn('unchoose', t('unpick'), { arg: x.id }) : '') : btn('choose', t('pickThis'), { arg: x.id })) : ''}</div>
+    <div class="pills">${map ? pill(map, t('openMap'), 'map', 'main') : ''}${tel ? pill('tel:' + tel, t('call'), 'call') : ''}
+      ${webLinks(x).map((l) => pill(l.url, tx(l.label) || t('website'), 'web')).join('')}
+      ${x.kind === 'stay' && canEdit() ? (x.chosen ? (day.items.filter((y) => y.kind === 'stay').length > 1 ? btn('unchoose', t('unpick'), { arg: x.id, cls: 'pill' }) : '') : btn('choose', t('pickThis'), { arg: x.id, cls: 'pill', icon: 'ok' })) : ''}</div>
+    ${!ph && spot(x) ? `<div class="gmap small">${placeMap(x)}</div>` : ''}
     <dl class="facts">
       ${books ? `<div class="big"><div><dt>${t('resv')}</dt><dd>${x.resv ? `<b>${esc(x.resv)}</b>` : `<span class="none">${t('noResv')}</span>`}</dd></div>${x.resv ? `<button type="button" class="mini" data-act="copy" data-arg="${esc(x.resv)}">${t('copy')}</button>` : ''}</div>` : ''}
       ${fact('resvName', x.resvName)}${fact('phone', x.phone)}
@@ -300,7 +276,7 @@ const gatePage = () => `<div class="page center"><h1>${t('gateT')}</h1><p>${t('g
 
 /* ---------- drawing ---------- */
 const PAGES = { sights: sightsPage, hotels: hotelsPage, map: mapPage, home, day: dayPage, book: bookings, more: settings, item: itemPage, edit: editPage, editday: editDayPage, history: historyPage, update: updatePage };
-const TABS = [['home', 'overview', 'daily'], ['sights', 'sights', 'sight'], ['hotels', 'hotels', 'stay'], ['map', 'maptab', 'maptab'], ['book', 'bookings', 'bookings']];
+const TABS = [['home', 'overview', 'tDaily'], ['sights', 'sights', 'tSight'], ['hotels', 'hotels', 'tStay'], ['map', 'maptab', 'tMap'], ['book', 'bookings', 'tBook']];
 function draw({ top = false } = {}) {
   t = words(S.lang);
   document.documentElement.lang = { zh: 'zh-Hant', ja: 'ja', en: 'en' }[S.lang];
@@ -314,10 +290,9 @@ function draw({ top = false } = {}) {
   const head = v === 'map' && live ? '' : `<header class="top${over ? ' over' : ''}">${live && v === 'item' && over ? `<button type="button" class="round" data-act="back" aria-label="${t('back')}">${ic('back')}</button>` : '<span></span>'}
     ${live ? (v === 'more' || editing ? '' : `<button type="button" class="round" data-act="tab" data-arg="more">${ic('menu')}<span>${t('menu')}</span></button>`) : langs()}</header>`;
   app.innerHTML = `${head}${demo ? `<p class="bar">${t('demo')}</p>` : ''}${S.offline ? `<p class="bar" role="status">${t('offline')}</p>` : ''}
-    <main tabindex="-1" class="v-${live ? v : 'plain'}">${body}</main>${live && !editing ? `<nav class="tabs"><div>${TABS.map(([k, w, i]) => `<button type="button" data-act="tab" data-arg="${k}"${tab === k ? ' aria-current="page"' : ''}>${ic(i)}${t(w)}</button>`).join('')}</div></nav>` : ''}`;
+    <main tabindex="-1" class="v-${live ? v : 'plain'}">${body}</main>${live && !editing ? `<nav class="tabs"><div>${TABS.map(([k, w, i]) => `<button type="button" data-act="tab" data-arg="${k}"${tab === k ? ' aria-current="page"' : ''}>${ic(tab === k ? i + 'On' : i)}${t(w)}</button>`).join('')}</div></nav>` : ''}`;
   if (live) document.title = tx(S.trip.title) || document.title;
   syncKind();
-  if (live && v === 'map') startMap();
   if (top) app.querySelector('main').focus({ preventScroll: true });
   scrollTo(0, top ? 0 : y);
 }

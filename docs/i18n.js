@@ -53,6 +53,7 @@ const W = {
   fromPlace: ['從{n}出發', '{n}から', 'From {n}'],
   f_photo: ['照片連結', '写真のリンク', 'Photo link'],
   f_photoHelp: ['貼上圖片網址，會變成大照片', '画像のURLを貼ると大きく表示されます', 'Paste an image address to show it as a large photo'],
+  wholeTrip: ['全程', '全行程', 'Whole trip'], openGoogle: ['開始導航', 'ナビを開始', 'Directions'],
   saving: ['儲存中…', '保存中…', 'Saving…'], config: ['網站還沒連到行程資料。', 'データにまだ接続されていません。', 'The site is not connected to its trip data yet.'],
   save: ['儲存', '保存', 'Save'], saved: ['已儲存', '保存しました', 'Saved'], cancel: ['取消', 'キャンセル', 'Cancel'],
   del: ['刪除這一項', 'この項目を削除', 'Delete this'], delAsk: ['要刪除「{n}」嗎？', '「{n}」を削除しますか？', 'Delete “{n}”?'], delYes: ['刪除', '削除', 'Delete'], deleted: ['已刪除', '削除しました', 'Deleted'],
