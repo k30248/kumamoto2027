@@ -84,6 +84,13 @@ function rowOf(x, { day, number } = {}) {
     ${number && x.resv ? `<span class="num">${esc(x.resv)}</span>` : ''}${tag(x)}</span><span class="go">${ic('go')}</span></button>`;
 }
 
+// The day at a glance, in the corner of its card. The hotel is already named at the bottom.
+function mini(d) {
+  const all = d.items.filter((x) => x.kind !== 'stay'), rows = all.length > 5 ? all.slice(0, 4) : all;
+  if (!all.length) return '';
+  return `<span class="glance">${rows.map((x) => `<span>${x.time ? `<b>${esc(x.time)}</b>` : ''}<span>${esc(tx(x.title))}</span></span>`).join('')}${all.length > rows.length ? `<span class="rest">+${all.length - rows.length}</span>` : ''}</span>`;
+}
+
 function home() {
   const T = S.trip, now = todayIndex(), n = allPending();
   const left = Math.round((new Date(T.days[0].date + 'T00:00') - new Date(ymd(new Date()) + 'T00:00')) / 864e5);
@@ -95,7 +102,7 @@ function home() {
     <ol class="days">${T.days.map((d, i) => {
       const st = staysOn(T, i), p = dayPhoto(d);
       const hotel = st.chosen.length ? st.chosen.map((x) => tx(x.title)).join('、') : st.options.length ? t('undecided') : '';
-      return `<li><button type="button" class="card${i === now ? ' now' : ''}" data-act="day" data-arg="${i}">${p ? img(p.url) : blank(d)}<span class="shade">${plate(d.date)}
+      return `<li><button type="button" class="card${i === now ? ' now' : ''}" data-act="day" data-arg="${i}">${p ? img(p.url) : blank(d)}<span class="shade">${plate(d.date)}${mini(d)}
         <span class="on"><span class="big">${esc(tx(d.to))}</span>${hotel ? `<span class="sub">${ic('stay')}${esc(hotel)}</span>` : ''}</span></span></button></li>`;
     }).join('')}</ol>`;
 }
