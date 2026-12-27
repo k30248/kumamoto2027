@@ -213,3 +213,14 @@ iframe{display:block;width:100%;height:100%;border:0;background:#e8eaed}
 :root:not([lang^=zh]):not([lang^=ja]) .title{font-size:29px;overflow-wrap:normal;word-break:normal;padding-right:0;padding-top:6px}
 :root:not([lang^=zh]):not([lang^=ja]) .kinds{grid-template-columns:2fr 3fr}
 :root:not([lang^=zh]):not([lang^=ja]) .kinds button{font-size:18px;padding:4px 6px}
+/* The date leads each day card: plain white on the photo, in line with the city name */
+.days .card .date{top:12px;left:16px;width:auto;padding:0;border-radius:0;background:none;box-shadow:none;text-align:left;font-size:50px;font-weight:800;line-height:1;letter-spacing:-.02em;text-shadow:0 1px 3px rgba(4,12,26,.55),0 2px 14px rgba(4,12,26,.45)}
+.days .card .date small{font-size:24px;font-weight:700;margin-top:5px;letter-spacing:0}
+.days .card.now .date small{width:fit-content;padding:1px 10px;border-radius:6px;background:var(--green);text-shadow:none}
+.days .shade{background:linear-gradient(to top,rgba(4,12,26,.86) 0,rgba(4,12,26,.6) 26%,rgba(4,12,26,0) 54%),linear-gradient(150deg,rgba(4,12,26,.68) 0,rgba(4,12,26,.4) 26%,rgba(4,12,26,0) 50%)}
+.days .road-art{padding-left:30%}
+.days .glance{max-width:min(9.5rem,calc(100% - 160px))}
+.gmap .canvas{position:absolute;inset:0}
+.canvas .letter{cursor:pointer;font-family:inherit;box-shadow:0 2px 6px rgba(0,0,0,.45);z-index:1}
+.canvas .maplibregl-ctrl-attrib{font-size:11px}
+.gmap .canvas details{margin:0 0 6px 6px}.canvas summary{min-height:0}
