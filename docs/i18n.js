@@ -28,6 +28,7 @@ const W = {
   editThis: ['修改這一項', 'この項目を編集', 'Edit this'],
   all: ['全部', 'すべて', 'All'], onlyTodo: ['待確認', '未確認', 'To confirm'],
   g_flight: ['班機', 'フライト', 'Flights'], g_stay: ['住宿', '宿泊', 'Hotels'], g_car: ['租車', 'レンタカー', 'Rental car'], g_food: ['餐廳', '食事', 'Restaurants'], g_other: ['其他', 'その他', 'Other'],
+  c_flight: ['班機', 'フライト', 'Flight'], c_car: ['租車', 'レンタカー', 'Rental car'], c_move: ['移動', '移動', 'Travel'], c_food: ['餐廳', '食事', 'Food'], c_sight: ['景點', '観光', 'Sight'], c_shop: ['購物', '買い物', 'Shopping'], c_stay: ['住宿', '宿泊', 'Hotel'], c_other: ['其他', 'その他', 'Other'],
   k_flight: ['班機', 'フライト', 'Flight'], k_car: ['租車', 'レンタカー', 'Rental car'], k_move: ['出發、移動', '移動', 'Travel'], k_food: ['吃飯', '食事', 'Meal'], k_sight: ['觀光', '観光', 'Sightseeing'], k_shop: ['購物', '買い物', 'Shopping'], k_stay: ['住宿', '宿泊', 'Hotel'], k_other: ['其他', 'その他', 'Other'],
   nothing: ['這裡沒有項目', '項目はありません', 'Nothing here'],
   f_kind: ['種類', '種類', 'Type'], f_title: ['名稱（中文）', '名称（中国語）', 'Name (Chinese)'], f_ja: ['日文名稱', '名称（日本語）', 'Name (Japanese)'], f_en: ['英文名稱', '名称（英語）', 'Name (English)'],

@@ -87,7 +87,7 @@ h2.sec{font-size:1.15rem;margin:26px 0 4px;padding-bottom:8px;border-bottom:3px 
 .row{width:100%;display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:14px 0;min-height:76px}
 .ico{width:44px;height:44px;border-radius:50%;background:#5f6b78;color:#fff;display:grid;place-items:center;flex:none}
 .ico svg{width:24px;height:24px}
-.k-food{background:#d95f02}.k-stay{background:#5b46b8}.k-sight{background:#0b7f74}.k-shop{background:#b8336a}.k-flight{background:#1a6fd0}.k-car{background:#37474f}.k-move{background:#37474f}
+
 .row .t{display:block;font-weight:700;font-size:1.05rem;color:var(--blue)}
 .row .n{display:block;font-weight:600;font-size:1.08rem;line-height:1.35}
 .row .d{display:block;color:var(--soft);font-size:.88rem}
@@ -180,26 +180,36 @@ iframe{display:block;width:100%;height:100%;border:0;background:#e8eaed}
 .pop .row:active{background:rgba(255,255,255,.7)}.pop .row svg{flex:none;width:1.25em;height:1.25em;color:var(--blue)}
 .pop p{margin:0;font-size:.75rem}.pop p:empty{display:none}
 @media (prefers-reduced-transparency:reduce){.pop{background:#fff}}
+/* One colour per kind of stop: icon, label, date and filter all share it */
+.k-food,.c-food{--k:#c2500a}.k-sight,.c-sight{--k:#0b7f74}.k-stay,.c-stay{--k:#5b46b8}.k-shop,.c-shop{--k:#b8336a}.k-flight,.c-flight{--k:#1a6fd0}
+.k-car,.k-move,.c-car,.c-move{--k:#44525c}.k-other,.c-other{--k:#5f6b78}
+.ico[class*=k-]{background:var(--k)}
+.cat{color:var(--k);font-weight:700;font-size:.88rem;line-height:1.3}
 /* A day's stops */
-.row.stop{grid-template-columns:60px 1fr auto;padding:10px 0}
-.row.stop.timed{grid-template-columns:3.1rem 60px 1fr auto}
-.at{font-weight:800;font-size:1.05rem;color:var(--blue);font-variant-numeric:tabular-nums;line-height:1.2;white-space:nowrap}
-.at small{display:block;font-size:.8rem;font-weight:600;color:var(--soft)}
-.at i{display:block;width:9px;height:9px;margin-left:1.1rem;border-radius:50%;background:var(--line)}
-.thumb{position:relative;width:60px;height:60px;border-radius:12px;overflow:hidden;display:grid;place-items:center;color:#fff}
-.k-other{background:#5f6b78}
+.row.stop{position:relative;grid-template-columns:44px 1fr auto;gap:12px;padding:12px 0;border:0}
+.row.stop::after{content:"";position:absolute;left:56px;right:0;bottom:0;height:1px;background:var(--line)}
+.rail{align-self:stretch;display:grid;place-items:center}
+.plan .rail::before{content:"";position:absolute;left:21px;top:0;bottom:0;width:2px;background:var(--line)}
+.plan .stop:first-child .rail::before{top:50%}.plan .stop:last-child .rail::before{bottom:50%}.plan .stop:only-child .rail::before{display:none}
+.rail .ico{position:relative;box-shadow:0 0 0 4px #fff}
+.options .rail .ico{box-shadow:none}
+.top-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 .55rem}
+.top-line b{font-size:1.1rem;font-weight:800;line-height:1.3;font-variant-numeric:tabular-nums}
+.thumb{position:relative;width:64px;height:64px;border-radius:12px;overflow:hidden;background:var(--wash)}
+.thumb img{width:100%;height:100%;object-fit:cover}
 :root[data-size="1"] .stop .go,:root[data-size="2"] .stop .go{display:none}
-:root[data-size="1"] .stop.timed,:root[data-size="2"] .stop.timed{grid-template-columns:3.1rem 52px 1fr;gap:9px}
-:root[data-size="1"] .stop .thumb,:root[data-size="2"] .stop .thumb{width:52px;height:52px}
-.thumb svg{width:28px;height:28px}.thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-/* The date leads each day card: plain white on the photo, in line with the city name */
-.days .card .date{top:12px;left:16px;width:auto;padding:0;border-radius:0;background:none;box-shadow:none;text-align:left;font-size:50px;font-weight:800;line-height:1;letter-spacing:-.02em;text-shadow:0 1px 3px rgba(4,12,26,.55),0 2px 14px rgba(4,12,26,.45)}
-.days .card .date small{font-size:24px;font-weight:700;margin-top:5px;letter-spacing:0}
-.days .card.now .date small{width:fit-content;padding:1px 10px;border-radius:6px;background:var(--green);text-shadow:none}
-.days .shade{background:linear-gradient(to top,rgba(4,12,26,.86) 0,rgba(4,12,26,.6) 26%,rgba(4,12,26,0) 54%),linear-gradient(150deg,rgba(4,12,26,.68) 0,rgba(4,12,26,.4) 26%,rgba(4,12,26,0) 50%)}
-.days .road-art{padding-left:30%}
-.days .glance{max-width:min(9.5rem,calc(100% - 160px))}
-.gmap .canvas{position:absolute;inset:0}
-.canvas .letter{cursor:pointer;font-family:inherit;box-shadow:0 2px 6px rgba(0,0,0,.45);z-index:1}
-.canvas .maplibregl-ctrl-attrib{font-size:11px}
-.gmap .canvas details{margin:0 0 6px 6px}.canvas summary{min-height:0}
+:root[data-size="1"] .row.stop,:root[data-size="2"] .row.stop{gap:10px}:root[data-size="1"] .thumb,:root[data-size="2"] .thumb{width:54px;height:54px}
+.kindline{display:flex;align-items:center;gap:.5rem;margin-bottom:6px}.kindline .ico{width:34px;height:34px}.kindline .ico svg{width:19px;height:19px}.kindline .cat{font-size:1rem}
+/* Sights or restaurants */
+.kinds{position:sticky;top:0;z-index:4;display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 -16px;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;background:#fff}
+.kinds button{display:flex;align-items:center;justify-content:center;gap:.45rem;min-height:54px;padding:4px 8px;border:2px solid var(--k);border-radius:12px;background:#fff;color:var(--k);font-weight:700;line-height:1.2}
+.kinds svg{flex:none;width:24px;height:24px}
+.kinds [aria-pressed=true]{background:var(--k);color:#fff}
+.plan>.card .date{background:var(--k)}
+.kind{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:.35rem;padding:5px 12px 5px 9px;border-radius:18px;background:var(--k);color:#fff;font-size:.88rem;font-weight:700;line-height:1.3}
+.kind svg{width:20px;height:20px}
+/* Long words such as "Restaurants" stay whole */
+.kinds span{overflow-wrap:normal;word-break:keep-all}
+:root:not([lang^=zh]):not([lang^=ja]) .title{font-size:29px;overflow-wrap:normal;word-break:normal;padding-right:0;padding-top:6px}
+:root:not([lang^=zh]):not([lang^=ja]) .kinds{grid-template-columns:2fr 3fr}
+:root:not([lang^=zh]):not([lang^=ja]) .kinds button{font-size:18px;padding:4px 6px}

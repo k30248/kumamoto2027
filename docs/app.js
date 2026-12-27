@@ -69,9 +69,11 @@ const frame = (query, title) => `<iframe src="${esc(`https://www.google.com/maps
 const placeMap = (x) => frame(`q=${encodeURIComponent(x.map || spot(x))}&z=15`, tx(x.title));
 const blank = (d) => `<span class="road-art">${ic(d?.items.some((x) => x.kind === 'flight') ? 'flight' : 'move')}</span>`;
 const plate = (date) => { const p = parts(date); return `<span class="date">${p.m}/${p.d}<small>${p.w}</small></span>`; };
+// What a stop is, in words and in its own colour. The same colour marks its icon everywhere.
+const cat = (k) => `<span class="cat">${t('c_' + k)}</span>`;
 /** A big photo card. */
 function photoCard(x, day) {
-  return `<button type="button" class="card" data-act="item" data-arg="${x.id}">${img(photoOf(x).url)}<span class="shade">${plate(day.date)}<span class="on"><span class="big">${esc(tx(x.title))}</span></span></span></button>`;
+  return `<button type="button" class="card c-${x.kind}" data-act="item" data-arg="${x.id}">${img(photoOf(x).url)}<span class="shade">${plate(day.date)}<span class="kind">${ic(x.kind)}${t('c_' + x.kind)}</span><span class="on"><span class="big">${esc(tx(x.title))}</span></span></span></button>`;
 }
 
 /* ---------- pages ---------- */
@@ -110,12 +112,11 @@ function home() {
     }).join('')}</ol>`;
 }
 
-// One stop on a day's timeline: time, small picture, name. The time column goes when no stop that day has a time.
-function stopRow(x, timed) {
-  const p = photoOf(x);
-  return `<button type="button" class="row stop${timed ? ' timed' : ''}" data-act="item" data-arg="${x.id}">
-    ${timed ? `<span class="at">${x.time ? `${esc(x.time)}${x.end ? `<small>${esc(x.end)}</small>` : ''}` : '<i></i>'}</span>` : ''}
-    <span class="thumb k-${x.kind}">${ic(x.kind)}${p ? img(p.url) : ''}</span><span><span class="n">${esc(tx(x.title))}</span>${tag(x)}</span><span class="go">${ic('go')}</span></button>`;
+// One stop on a day's timeline: its icon on the line, then time, kind and name, with a small picture on the right.
+function stopRow(x) {
+  const p = photoOf(x), time = timeText(x);
+  return `<button type="button" class="row stop c-${x.kind}" data-act="item" data-arg="${x.id}"><span class="rail">${badge(x.kind)}</span>
+    <span><span class="top-line">${time ? `<b class="nw">${esc(time)}</b>` : ''}${cat(x.kind)}</span><span class="n">${esc(tx(x.title))}</span>${tag(x)}</span>${p ? `<span class="thumb">${img(p.url)}</span>` : `<span class="go">${ic('go')}</span>`}</button>`;
 }
 function dayPage() {
   const T = S.trip, i = S.nav.d, d = T.days[i], st = staysOn(T, i), p = dayPhoto(d);
@@ -124,9 +125,9 @@ function dayPage() {
   return `<section class="hero">${p ? img(p.url, '', true) : blank(d)}<div class="shade"><div class="on"><p>${esc(dateText(d.date))}</p><h1>${esc(tx(d.to))}</h1>
       ${same && !d.km ? '' : `<p>${same ? '' : esc(t('fromPlace', tx(d.from)))} ${d.km ? `<b>${esc(d.km)}</b>` : ''}</p>`}</div></div></section>
     <nav class="strip" aria-label="${t('daily')}" style="grid-template-columns:repeat(${Math.min(7, T.days.length)},1fr)">${T.days.map((x, k) => { const q = parts(x.date); return `<button type="button" data-act="day" data-arg="${k}"${k === i ? ' aria-current="date"' : ''} aria-label="${esc(dateText(x.date))}">${q.d}<small>${q.w}</small></button>`; }).join('')}</nav>
-    <div class="plan">${plans.map((x) => stopRow(x, plans.some((y) => y.time))).join('') || `<p class="center">${t('nothing')}</p>`}</div>
+    <div class="plan">${plans.map(stopRow).join('') || `<p class="center">${t('nothing')}</p>`}</div>
     ${canEdit() ? `<div class="stack">${btn('add', t('addItem'), { icon: 'plus', arg: d.id })}</div>` : ''}
-    ${st.chosen.length || st.options.length ? `<h2 class="sec">${badge('stay')}${t('tonight')}</h2>${stays(st)}` : ''}
+    ${st.chosen.length || st.options.length ? `<h2 class="sec">${t('tonight')}</h2>${stays(st)}` : ''}
     <div class="stack"><div class="pair">
       ${i > 0 ? btn('day', t('prevDay'), { icon: 'back', arg: i - 1 }) : '<span></span>'}
       ${i < T.days.length - 1 ? btn('day', t('nextDay'), { cls: 'main', arg: i + 1 }) : ''}</div>
@@ -135,11 +136,11 @@ function dayPage() {
 
 const everything = () => S.trip.days.flatMap((day) => day.items.map((x) => ({ day, x })));
 function sightsPage() {
-  const all = everything(), sights = all.filter(({ x }) => x.kind === 'sight' || x.kind === 'shop' || (photoOf(x) && x.kind !== 'stay' && x.kind !== 'food'));
-  const food = all.filter(({ x }) => x.kind === 'food');
-  const list = (r) => r.map(({ day, x }) => (photoOf(x) ? photoCard(x, day) : rowOf(x, { day }))).join('');
-  return `<div class="page"><h1 class="title">${t('sights')}</h1><div class="plan">${list(sights) || `<p class="center">${t('nothing')}</p>`}</div>
-    ${food.length ? `<h2 class="sec">${badge('food')}${t('g_food')}</h2><div class="plan">${list(food)}</div>` : ''}</div>`;
+  const all = everything(), sets = { sight: all.filter(({ x }) => x.kind === 'sight' || x.kind === 'shop'), food: all.filter(({ x }) => x.kind === 'food') };
+  const on = S.see === 'food' ? 'food' : 'sight', name = { sight: t('sights'), food: t('g_food') };
+  return `<div class="page"><h1 class="title">${name[on]}</h1>
+    <div class="kinds" role="group">${Object.keys(sets).map((k) => `<button type="button" class="c-${k}" data-act="see" data-arg="${k}" aria-pressed="${on === k}">${ic(k)}<span>${name[k]}</span></button>`).join('')}</div>
+    <div class="plan">${sets[on].map(({ day, x }) => (photoOf(x) ? photoCard(x, day) : rowOf(x, { day }))).join('') || `<p class="center">${t('nothing')}</p>`}</div></div>`;
 }
 
 function hotelCard(x, { choice } = {}) {
@@ -296,7 +297,7 @@ function itemPage() {
   const tel = x.phone.replace(/[^\d+]/g, '');
   const books = x.status !== 'na' || x.resv;
   const ph = photoOf(x);
-  return `${ph ? `<section class="hero">${img(ph.url, tx(x.title), true)}</section>` : backBtn()}<article class="item"><p class="when">${esc(dateText(day.date))} ${esc(timeText(x))}</p><h1>${esc(tx(x.title))}</h1>${tag(x)}
+  return `${ph ? `<section class="hero">${img(ph.url, tx(x.title), true)}</section>` : backBtn()}<article class="item c-${x.kind}"><p class="kindline">${badge(x.kind)}${cat(x.kind)}</p><p class="when">${esc(dateText(day.date))} ${esc(timeText(x))}</p><h1>${esc(tx(x.title))}</h1>${tag(x)}
     <div class="pills">${map ? pill(map, t('openMap'), 'map', 'main') : ''}${tel ? pill('tel:' + tel, t('call'), 'call') : ''}
       ${webLinks(x).map((l) => pill(l.url, tx(l.label) || t('website'), 'web')).join('')}
       ${x.kind === 'stay' && canEdit() ? (x.chosen ? (day.items.filter((y) => y.kind === 'stay').length > 1 ? btn('unchoose', t('unpick'), { arg: x.id, cls: 'pill' }) : '') : btn('choose', t('pickThis'), { arg: x.id, cls: 'pill', icon: 'ok' })) : ''}</div>
@@ -563,6 +564,7 @@ const ACT = {
   mapday(a) { S.mapDay = +a; draw(); },
   todo() { S.filter = 'todo'; go({ v: 'book' }); },
   filter(a) { S.filter = a; draw(); },
+  see(a) { S.see = a; draw(); scrollTo(0, 0); },
   item(a) { go({ v: 'item', id: a, d: S.nav.d, tab: S.nav.tab || S.nav.v }); },
   back() { if (S.dirty && depth === 0) { S.dirty = false; } back(); },
   retry() { S.screen = 'loading'; draw(); load(); },
