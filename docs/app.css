@@ -14,52 +14,82 @@ svg{width:1.4em;height:1.4em;flex:none;fill:none;stroke:currentColor;stroke-widt
 #app{max-width:40rem;margin:auto;min-height:100vh;padding-bottom:calc(5.2rem + env(safe-area-inset-bottom))}
 main{padding:0 16px 1.5rem}main:focus{outline:0;box-shadow:none}
 
-.top{position:sticky;top:0;z-index:5;background:#fff;padding:calc(8px + env(safe-area-inset-top)) 16px 8px;border-bottom:1px solid var(--line)}
-.langs{display:grid;grid-template-columns:repeat(3,1fr);border:2px solid var(--blue);border-radius:8px;overflow:hidden}
-.langs button{min-height:44px;border:0;background:#fff;color:var(--blue);font-weight:600;font-size:max(16px,.85rem)}
-.langs button+button{border-left:2px solid var(--blue)}
-.langs [aria-pressed=true]{background:var(--blue);color:#fff}
-.strip{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:8px}
-.strip button{min-height:54px;padding:2px 0;border:0;border-radius:6px;background:var(--wash);line-height:1.15;font-weight:700;font-size:20px}
+/* Header: just a menu button, floating over the photo when there is one */
+.top{position:relative;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:calc(10px + env(safe-area-inset-top)) 16px 0;min-height:10px}
+.top>.seg{width:100%}
+.top.over{position:absolute;left:0;right:0;max-width:40rem;margin:auto}
+.round{display:inline-flex;align-items:center;gap:.35rem;min-height:46px;min-width:46px;justify-content:center;padding:0 14px;border:0;border-radius:23px;background:var(--wash);color:var(--blue);font-weight:700;font-size:16px}
+.over .round{background:rgba(8,20,38,.62);color:#fff}
+.v-sights .title,.v-hotels .title,.v-book .title{margin-top:-44px}
+.page .title{font-size:2rem;font-weight:800;line-height:1.2;margin-bottom:16px;min-height:46px;padding-right:7rem}
+
+/* Photos run edge to edge */
+.hero{position:relative;margin:0 -16px;height:46vh;min-height:300px;max-height:460px;background:var(--deep);overflow:hidden}
+.hero.tall{height:74vh;max-height:680px}
+.hero>img,.card>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+img.gone{visibility:hidden}
+.shade{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:16px;color:#fff;background:linear-gradient(to top,rgba(4,12,26,.88) 0,rgba(4,12,26,.62) 34%,rgba(4,12,26,0) 68%)}
+.on{display:block}
+.hero h1{font-size:2.6rem;line-height:1.12;font-weight:800}
+.hero.tall h1{font-size:3.1rem}
+.hero p{font-size:1.08rem;font-weight:600}
+.hero .count{display:inline-block;margin-top:12px;background:var(--blue);border:2px solid #fff;border-radius:8px;padding:4px 14px;font-size:1.2rem;font-weight:700}
+.days{margin:0 -16px;display:grid;gap:6px}
+.card{position:relative;display:block;width:100%;height:15rem;padding:0;border:0;overflow:hidden;background:var(--deep);text-align:left;color:#fff}
+.card .big{display:block;font-size:1.75rem;font-weight:800;line-height:1.2}
+.card .sub{display:flex;gap:.4rem;align-items:center;font-size:.95rem;font-weight:600}
+.card .t{display:block;font-weight:700;font-size:1.05rem}
+.card .date{position:absolute;top:14px;left:16px;width:70px}
+.card.now .date{background:var(--green)}
+.card:active>img{transform:scale(1.03)}.card>img{transition:transform .25s}
+.road-art{position:absolute;inset:0;display:grid;place-items:center;background:var(--blue);color:#fff}
+.road-art svg{width:5rem;height:7rem;stroke-width:2.6;opacity:.9}
+.plan>.card{height:13rem;border-radius:14px;margin:14px 0}
+.plan>.card .big{font-size:1.45rem}
+.credit{font-size:.78rem;color:var(--soft);margin:0 0 18px}.credit a{color:inherit}
+.strip{position:sticky;top:0;z-index:4;display:grid;gap:4px;margin:0 -16px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px;background:#fff;border-bottom:1px solid var(--line)}
+.strip button{min-height:54px;padding:2px 0;border:0;border-radius:8px;background:var(--wash);line-height:1.15;font-weight:700;font-size:20px}
 .strip small{display:block;font-size:14px;font-weight:500}
 .strip [aria-current]{background:var(--blue);color:#fff}
+
+/* Hotels */
+.night{margin-bottom:34px}.night>header{display:flex;gap:14px;align-items:center;margin-bottom:12px}
+.night .date{flex:none;width:70px}.night h2{font-size:1.45rem;line-height:1.2}
+.hotel{border:1px solid var(--line);border-radius:14px;overflow:hidden;padding:0 14px 14px;margin-bottom:16px;display:grid;gap:8px;justify-items:start}
+.hotel>*{max-width:100%}.hotel .btn,.hotel .pair{width:100%}.hotel .pair .btn{padding:8px;font-size:1rem}
+.hotel h3{font-size:1.25rem;line-height:1.3}.hotel p[lang]{color:var(--soft)}
+.hotel .pic{position:relative;display:block;width:calc(100% + 28px);max-width:none;margin:0 -14px 4px;height:12rem;padding:0;border:0;background:var(--deep);overflow:hidden}
+.hotel .pic>img{width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+.mini-map{position:absolute;inset:0;background:#e9edf0;overflow:hidden}
+.mini-map img{position:absolute;width:256px;height:256px;max-width:none}
+.mini-map .pin{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;background:var(--blue);border:3px solid #fff;color:#fff;display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.35)}
+.mini-map small{position:absolute;right:0;bottom:0;background:rgba(255,255,255,.85);color:#333;font-size:11px;padding:1px 6px}
+
+/* Map */
+.v-map{padding:0}
+.mapwrap{position:fixed;inset:0 0 calc(64px + env(safe-area-inset-bottom));max-width:40rem;margin:auto;display:flex;flex-direction:column}
+#map{flex:1;z-index:0;background:#e9edf0;font:inherit}
+.chips{flex:none;display:flex;gap:8px;overflow-x:auto;padding:calc(10px + env(safe-area-inset-top)) 12px 10px;background:#fff;border-bottom:1px solid var(--line)}
+.chips button{flex:none;min-height:48px;min-width:56px;padding:0 12px;border:2px solid var(--blue);border-radius:24px;background:#fff;color:var(--blue);font-weight:700;font-size:18px}
+.chips [aria-pressed=true]{background:var(--blue);color:#fff}
+.mk{display:grid;place-items:center;border-radius:10px;background:var(--blue);border:3px solid #fff;color:#fff;font-size:19px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.mk.bed{border-radius:50%;background:#fff;border-color:var(--blue);color:var(--blue)}.mk.bed svg{width:24px;height:24px}
+.pop{font-size:17px;line-height:1.4}.pop img{display:block;width:100%;height:120px;object-fit:cover;border-radius:8px;margin-bottom:8px}.pop p{margin:2px 0 10px!important}.pop .btn{min-height:48px;font-size:17px;color:#fff}
 .bar{padding:8px 16px;font-size:.85rem;font-weight:600;background:var(--yellow)}
 
 .tabs{position:fixed;z-index:6;inset:auto 0 0;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
-.tabs div{max-width:40rem;margin:auto;display:grid;grid-template-columns:repeat(3,1fr)}
+.tabs div{max-width:40rem;margin:auto;display:grid;grid-template-columns:repeat(5,1fr)}
 .tabs button{border:0;background:none;min-height:64px;padding:6px 2px;display:grid;justify-items:center;align-content:center;gap:2px;font-size:15px;font-weight:600;line-height:1.2;color:var(--soft)}
 .tabs svg{width:26px;height:26px}
 .tabs [aria-current]{color:var(--blue);box-shadow:inset 0 4px var(--blue)}
 
-/* The road sign */
-.sign{background:var(--blue);color:#fff;border-radius:14px;padding:5px;margin:14px 0}
-.sign>div{border:3px solid #fff;border-radius:10px;padding:14px 16px}
-.sign h1{font-size:1.75rem;line-height:1.2;font-weight:700}
-.sign p{font-weight:500}
-.sign .way{display:grid;grid-template-columns:auto 1fr;gap:.1rem .7rem;align-items:center}
-.sign .way svg{grid-row:1/3;width:44px;height:74px;stroke-width:3.2}
-.sign .from{font-size:1.05rem;align-self:end}
-.sign .foot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:.2rem 1rem;margin-top:10px;padding-top:8px;border-top:2px solid #fff}
-.sign .foot b{font-size:1.15rem}
-
-.state{display:flex;align-items:center;gap:.6rem;font-weight:600;margin:0 0 12px}
+.state{margin-top:14px!important;display:flex;align-items:center;gap:.6rem;font-weight:600;margin:0 0 12px}
 .state.ok{color:var(--green)}
-.todo{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:0;border-radius:10px;background:var(--yellow);padding:12px 16px;min-height:60px;font-weight:700;margin-bottom:12px}
+.todo{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;text-align:left;border:0;border-radius:10px;background:var(--yellow);padding:12px 16px;min-height:60px;font-weight:700;margin:14px 0}
 .todo span:last-child{text-decoration:underline;text-underline-offset:4px;flex:none}
 
-/* Overview: the week as one road */
-.road li{position:relative;border-bottom:1px solid var(--line)}
-.road li::before{content:"";position:absolute;left:29px;top:0;bottom:-1px;width:8px;background:var(--line)}
-.road li:first-child::before{top:50%}.road li:last-child::before{bottom:50%}
-.road button{position:relative;width:100%;display:grid;grid-template-columns:66px 1fr auto;gap:12px;align-items:center;text-align:left;border:0;background:none;padding:14px 0}
 .date{background:var(--blue);color:#fff;border-radius:8px;text-align:center;padding:6px 0;font-weight:700;line-height:1.2;font-size:20px;box-shadow:0 0 0 4px #fff}
 .date small{display:block;font-size:15px;font-weight:500}
-.road .now .date{background:var(--green)}
-.road h2{font-size:1.3rem;line-height:1.25}
-.road p{font-size:.9rem;color:var(--soft)}
-.road .want{color:var(--ink);display:inline-block;background:var(--yellow);border-radius:4px;padding:0 8px;font-weight:600;margin-top:4px}
-.go{color:var(--blue);width:1.2em}
-
 /* Day and booking rows */
 h2.sec{font-size:1.15rem;margin:26px 0 4px;padding-bottom:8px;border-bottom:3px solid var(--blue);display:flex;gap:.5rem;align-items:center}
 .row{width:100%;display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;text-align:left;border:0;border-bottom:1px solid var(--line);background:none;padding:14px 0;min-height:76px}
@@ -122,3 +152,8 @@ fieldset{border:0;margin:0 0 18px;padding:0}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media print{.tabs,.top,.btn{display:none}}
 .nw{white-space:nowrap}
+.hero h1{word-break:keep-all}
+.hero+.item{padding-top:16px}
+.leaflet-marker-icon.mk{display:grid;line-height:1}
+.leaflet-container .leaflet-control-attribution{font-size:11px}
+.leaflet-touch .leaflet-bar a,.leaflet-bar a{width:46px!important;height:46px!important;line-height:44px!important;font-size:26px!important}

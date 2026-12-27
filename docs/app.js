@@ -33,7 +33,7 @@ const allPending = () => S.trip.days.reduce((n, d) => n + pending(d), 0);
 const todayIndex = () => S.trip.days.findIndex((d) => d.date === ymd(new Date()));
 
 const P = {
-  overview: '<path d="M4 5h16M4 12h16M4 19h16"/>', daily: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
+  menu: '<path d="M4 6h16M4 12h16M4 18h16"/>', maptab: '<path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/>', daily: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
   bookings: '<path d="M4 5h16v4a3 3 0 0 0 0 6v4H4v-4a3 3 0 0 0 0-6z"/><path d="M14 6v12" stroke-dasharray="2 3"/>', more: '<path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="3"/><circle cx="8" cy="17" r="3"/>',
   flight: '<path d="M21 4c-1-1-3-1-4 1l-3 4-9-3-2 2 7 4-3 4-3-.5L3 17l4 1 1 4 1.5-1-.5-3 4-3 4 7 2-2-3-9 4-3c1.5-1 2-3 1-4z"/>',
   car: '<path d="M3 13l2-6a2 2 0 0 1 2-1h10a2 2 0 0 1 2 1l2 6v5H3zM3 13h18"/><circle cx="7.5" cy="18" r="2"/><circle cx="16.5" cy="18" r="2"/>',
@@ -52,6 +52,43 @@ const link = (href, label, icon, cls = '') =>
   `<a class="btn ${cls}" href="${esc(href)}"${href.startsWith('tel:') ? '' : ' target="_blank" rel="noopener noreferrer"'}>${ic(icon)}${esc(label)}</a>`;
 const tag = (x) => (x.status === 'na' ? '' : `<span class="tag ${x.status}-t">${t(x.status)}</span>`);
 
+// A photo and a map position travel with an item as two specially named links,
+// so the Google script did not have to change to carry them.
+const PHOTO = '[photo]', GEO = '[geo]';
+const special = (l) => l.label?.zh === PHOTO || l.label?.zh === GEO;
+const webLinks = (x) => x.links.filter((l) => !special(l));
+const photoOf = (x) => x.links.find((l) => l.label?.zh === PHOTO);
+function geoOf(x) {
+  const g = x.links.find((l) => l.label?.zh === GEO);
+  const m = g ? /[?&]q=(-?[\d.]+),(-?[\d.]+)/.exec(g.url) : /@(-?\d+\.\d+),(-?\d+\.\d+)/.exec(x.map);
+  return m && { lat: +m[1], lng: +m[2], rough: g?.label.en === 'rough' };
+}
+const img = (url, alt = '', eager) => `<img src="${esc(url)}" alt="${esc(alt)}"${/^https:\/\/upload\.wikimedia\.org\//.test(url) ? ' crossorigin="anonymous"' : ''} ${eager ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async">`;
+function credit(p) {
+  if (!p?.label.en) return '';
+  const f = /\/thumb\/.\/..\/([^/]+)\//.exec(p.url);
+  return `<p class="credit">${f ? `<a href="https://commons.wikimedia.org/wiki/File:${esc(f[1])}" target="_blank" rel="noopener noreferrer">${esc(t('photoBy', p.label.en))}</a>` : esc(t('photoBy', p.label.en))}</p>`;
+}
+const dayPhoto = (d) => { const has = d.items.filter(photoOf), best = has.find((x) => x.kind === 'sight') || has.find((x) => x.kind !== 'stay') || has[0]; return best && photoOf(best); };
+const TILE = 'https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png';
+// A small still map, for places without a photo.
+function miniMap({ lat, lng, rough }) {
+  const z = rough ? 12 : 16, n = 2 ** z, r = (lat * Math.PI) / 180;
+  const x = ((lng + 180) / 360) * n, y = ((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2) * n;
+  let out = '';
+  for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) {
+    const tx0 = Math.floor(x) + i, ty0 = Math.floor(y) + j;
+    out += `<img src="${TILE.replace('{z}', z).replace('{x}', tx0).replace('{y}', ty0)}" alt="" loading="lazy" style="left:calc(50% + ${Math.round((tx0 - x) * 256)}px);top:calc(50% + ${Math.round((ty0 - y) * 256)}px)">`;
+  }
+  return `<span class="mini-map">${out}${rough ? '' : `<span class="pin">${ic('stay')}</span>`}<small>国土地理院</small></span>`;
+}
+const plate = (date) => { const p = parts(date); return `<span class="date">${p.m}/${p.d}<small>${p.w}</small></span>`; };
+/** A big photo card. */
+function photoCard(x, day) {
+  return `<button type="button" class="card" data-act="item" data-arg="${x.id}">${img(photoOf(x).url)}<span class="shade">${day ? plate(day.date) : ''}<span class="on">
+    ${timeText(x) && !day ? `<span class="t">${esc(timeText(x))}</span>` : ''}<span class="big">${esc(tx(x.title))}</span></span></span></button>`;
+}
+
 /* ---------- pages ---------- */
 function rowOf(x, { day, number } = {}) {
   const time = timeText(x);
@@ -64,33 +101,89 @@ function rowOf(x, { day, number } = {}) {
 function home() {
   const T = S.trip, now = todayIndex(), n = allPending();
   const left = Math.round((new Date(T.days[0].date + 'T00:00') - new Date(ymd(new Date()) + 'T00:00')) / 864e5);
-  const last = T.days[T.days.length - 1].date;
   const when = left > 0 ? t('daysLeft', left) : now >= 0 ? `${t('today')} ${t('dayN', now + 1)}` : t('ended');
-  return `<div class="sign"><div><h1>${esc(tx(T.title))}</h1><p>${esc(dateText(T.days[0].date))} – ${esc(dateText(last))}</p>
-      <p class="foot"><b>${esc(when)}</b></p></div></div>
-    ${T.locked ? `<p class="state ok">${ic('lock')}${t('locked')}</p>` : `<p class="state">${ic('edit')}${t(owner() ? 'planning' : 'planningView')}</p>`}
-    ${n && canEdit() ? `<button type="button" class="todo" data-act="todo"><span>${t('pendingN', n)}</span><span>${t('see')}</span></button>` : ''}
-    <ol class="road">${T.days.map((d, i) => {
-      const p = parts(d.date), st = staysOn(T, i), pn = pending(d);
+  const hero = T.days.slice(Math.max(0, now)).concat(T.days).map(dayPhoto).find(Boolean);
+  return `<section class="hero tall">${hero ? img(hero.url, '', true) : ''}<div class="shade"><div class="on"><h1>${esc(tx(T.title))}</h1>
+      <p>${esc(dateText(T.days[0].date))} – ${esc(dateText(T.days[T.days.length - 1].date))}</p><p class="count">${esc(when)}</p></div></div></section>
+    ${T.locked ? `<p class="state ok">${ic('lock')}${t('locked')}</p>` : canEdit() && n ? `<button type="button" class="todo" data-act="todo"><span>${t('pendingN', n)}</span><span>${t('see')}</span></button>` : `<p class="state">${ic('edit')}${t(owner() ? 'planning' : 'planningView')}</p>`}
+    <ol class="days">${T.days.map((d, i) => {
+      const st = staysOn(T, i), p = dayPhoto(d);
       const hotel = st.chosen.length ? st.chosen.map((x) => tx(x.title)).join('、') : st.options.length ? t('undecided') : '';
-      return `<li${i === now ? ' class="now"' : ''}><button type="button" data-act="day" data-arg="${i}"><span class="date">${p.m}/${p.d}<small>${p.w}</small></span>
-        <span><h2>${esc(tx(d.to))}</h2>${hotel ? `<p>${esc(hotel)}</p>` : ''}${pn && !T.locked ? `<p class="want">${t('pendingShort', pn)}</p>` : ''}</span><span class="go">${ic('go')}</span></button></li>`;
+      return `<li><button type="button" class="card${i === now ? ' now' : ''}" data-act="day" data-arg="${i}">${p ? img(p.url) : `<span class="road-art">${arrow}</span>`}<span class="shade">${plate(d.date)}
+        <span class="on"><span class="big">${esc(tx(d.to))}</span>${hotel ? `<span class="sub">${ic('stay')}${esc(hotel)}</span>` : ''}</span></span></button></li>`;
     }).join('')}</ol>`;
 }
 
 function dayPage() {
-  const T = S.trip, i = S.nav.d, d = T.days[i], st = staysOn(T, i);
+  const T = S.trip, i = S.nav.d, d = T.days[i], st = staysOn(T, i), p = dayPhoto(d);
   const plans = d.items.filter((x) => x.kind !== 'stay');
   const same = !tx(d.from) || tx(d.from) === tx(d.to);
-  return `<div class="sign"><div><div class="way">${same ? '' : arrow + `<p class="from">${esc(tx(d.from))}</p>`}<h1>${esc(tx(d.to))}</h1></div>
-      <p class="foot"><span>${esc(dateText(d.date))}</span>${d.km ? `<b>${esc(d.km)}</b>` : ''}</p></div></div>
-    <div>${plans.map((x) => rowOf(x)).join('') || `<p class="center">${t('nothing')}</p>`}</div>
+  return `<section class="hero">${p ? img(p.url, '', true) : `<span class="road-art">${arrow}</span>`}<div class="shade"><div class="on"><p>${esc(dateText(d.date))}</p><h1>${esc(tx(d.to))}</h1>
+      ${same && !d.km ? '' : `<p>${same ? '' : esc(t('fromPlace', tx(d.from)))} ${d.km ? `<b>${esc(d.km)}</b>` : ''}</p>`}</div></div></section>
+    <nav class="strip" aria-label="${t('daily')}" style="grid-template-columns:repeat(${Math.min(7, T.days.length)},1fr)">${T.days.map((x, k) => { const q = parts(x.date); return `<button type="button" data-act="day" data-arg="${k}"${k === i ? ' aria-current="date"' : ''} aria-label="${esc(dateText(x.date))}">${q.d}<small>${q.w}</small></button>`; }).join('')}</nav>
+    <div class="plan">${plans.map((x) => (photoOf(x) ? photoCard(x) : rowOf(x))).join('') || `<p class="center">${t('nothing')}</p>`}</div>
     ${canEdit() ? `<div class="stack">${btn('add', t('addItem'), { icon: 'plus', arg: d.id })}</div>` : ''}
     ${st.chosen.length || st.options.length ? `<h2 class="sec">${ic('stay')}${t('tonight')}</h2>${stays(st)}` : ''}
     <div class="stack"><div class="pair">
       ${i > 0 ? btn('day', t('prevDay'), { icon: 'back', arg: i - 1 }) : '<span></span>'}
       ${i < T.days.length - 1 ? btn('day', t('nextDay'), { cls: 'main', arg: i + 1 }) : ''}</div>
       ${canEdit() ? btn('editday', t('editDay'), { icon: 'edit', arg: i }) : ''}</div>`;
+}
+
+const everything = () => S.trip.days.flatMap((day) => day.items.map((x) => ({ day, x })));
+function sightsPage() {
+  const all = everything(), sights = all.filter(({ x }) => x.kind === 'sight' || x.kind === 'shop' || (photoOf(x) && x.kind !== 'stay' && x.kind !== 'food'));
+  const food = all.filter(({ x }) => x.kind === 'food');
+  const list = (r) => r.map(({ day, x }) => (photoOf(x) ? photoCard(x, day) : rowOf(x, { day }))).join('');
+  return `<div class="page"><h1 class="title">${t('sights')}</h1><div class="plan">${list(sights) || `<p class="center">${t('nothing')}</p>`}</div>
+    ${food.length ? `<h2 class="sec">${ic('food')}${t('g_food')}</h2><div class="plan">${list(food)}</div>` : ''}</div>`;
+}
+
+function hotelCard(x, { choice } = {}) {
+  const p = photoOf(x), g = geoOf(x), map = mapUrl(x.map), web = webLinks(x)[0];
+  return `<article class="hotel"><button type="button" class="pic" data-act="item" data-arg="${x.id}" aria-label="${esc(tx(x.title))}">${p ? img(p.url) : g ? miniMap(g) : `<span class="road-art">${ic('stay')}</span>`}</button>
+    <h3>${esc(tx(x.title))}</h3>${x.title.ja && x.title.ja !== tx(x.title) ? `<p lang="ja">${esc(x.title.ja)}</p>` : ''}${x.resv ? `<p class="num">${esc(x.resv)}</p>` : ''}${tag(x)}
+    <div class="pair">${map ? link(map, t('openMap'), 'map') : ''}${web ? link(web.url, t('website'), 'web') : ''}</div>
+    ${choice && canEdit() ? btn('choose', t('pickThis'), { arg: x.id, cls: 'main' }) : ''}</article>`;
+}
+function hotelsPage() {
+  const T = S.trip;
+  return `<div class="page"><h1 class="title">${t('hotels')}</h1>${T.days.map((d) => {
+    const all = d.items.filter((x) => x.kind === 'stay'); if (!all.length) return '';
+    const chosen = all.filter((x) => x.chosen), rest = all.filter((x) => !x.chosen);
+    return `<section class="night"><header>${plate(d.date)}<div><h2>${esc(tx(d.to))}</h2><p>${t('nightsN', (chosen[0] || all[0]).nights)}</p></div></header>
+      ${chosen.length ? chosen.map((x) => hotelCard(x)).join('') : `<p class="options">${t('pickHotel', rest.length)}</p>${rest.map((x) => hotelCard(x, { choice: true })).join('')}`}
+      ${chosen.length && rest.length && !T.locked ? `<details><summary>${t('others')}</summary>${rest.map((x) => hotelCard(x, { choice: true })).join('')}</details>` : ''}</section>`;
+  }).join('')}</div>`;
+}
+
+const mapPage = () => `<div class="mapwrap"><div class="chips" role="group">${[-1, ...S.trip.days.keys()].map((k) => `<button type="button" data-act="mapday" data-arg="${k}" aria-pressed="${(S.mapDay ?? -1) === k}">${k < 0 ? t('all') : esc(`${parts(S.trip.days[k].date).m}/${parts(S.trip.days[k].date).d}`)}</button>`).join('')}</div><div id="map" aria-label="${t('maptab')}"></div></div>`;
+let leaflet;
+const loadLeaflet = () => (leaflet ||= new Promise((ok, bad) => {
+  document.head.append(Object.assign(document.createElement('link'), { rel: 'stylesheet', href: 'vendor/leaflet.css' }));
+  const js = Object.assign(document.createElement('script'), { src: 'vendor/leaflet.js', onload: () => ok(window.L), onerror: () => { leaflet = null; bad(); } });
+  document.head.append(js);
+}));
+async function startMap() {
+  let L; try { L = await loadLeaflet(); } catch { return; }
+  const box = document.getElementById('map'); if (!box || box._leaflet_id) return;
+  const only = S.mapDay ?? -1, m = L.map(box, { zoomControl: false });
+  m.attributionControl.setPrefix(false);
+  L.control.zoom({ position: 'bottomright' }).addTo(m);
+  L.tileLayer(TILE, { minZoom: 5, maxZoom: 18, attribution: '<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">国土地理院</a>' }).addTo(m);
+  const pts = [], road = [];
+  S.trip.days.forEach((d, i) => {
+    if (only >= 0 && only !== i) return;
+    for (const x of [...d.items.filter((y) => y.kind !== 'stay'), ...d.items.filter((y) => y.kind === 'stay')]) {
+      const g = geoOf(x); if (!g || isDropped(d, x)) continue;
+      const at = [g.lat, g.lng], stay = x.kind === 'stay', ph = photoOf(x);
+      pts.push(at); if (!stay || x.chosen) road.push(at);
+      L.marker(at, { title: tx(x.title), alt: tx(x.title), zIndexOffset: stay ? 0 : 500, icon: L.divIcon({ className: 'mk' + (stay ? ' bed' : ''), iconSize: [44, 44], iconAnchor: [22, 22], html: stay ? ic('stay') : `<b>${parts(d.date).d}</b>` }) }).addTo(m)
+        .bindPopup(`<div class="pop">${ph ? img(ph.url) : ''}<b>${esc(tx(x.title))}</b><p>${esc(dateText(d.date))}</p>${btn('item', t('details'), { arg: x.id, cls: 'main' })}</div>`, { maxWidth: 250, minWidth: 220, closeButton: false });
+    }
+  });
+  if (road.length > 1) L.polyline(road, { color: '#0a4a9b', weight: 4, opacity: 0.65, dashArray: '2 9', lineCap: 'round' }).addTo(m);
+  if (pts.length) m.fitBounds(pts, { padding: [48, 48], maxZoom: 15 }); else m.setView([33.1, 130.3], 8);
 }
 
 function stays({ chosen, options }) {
@@ -106,7 +199,7 @@ function bookings() {
     .filter(({ day, x }) => !isDropped(day, x) && (only ? x.status === 'todo' : x.status !== 'na' || x.resv));
   const groups = ['flight', 'stay', 'car', 'food', 'other'];
   const of = (x) => (groups.includes(x.kind) ? x.kind : 'other');
-  return `<div class="page"><h1 style="margin-top:16px">${t('bookings')}</h1>
+  return `<div class="page"><h1 class="title">${t('bookings')}</h1>
     ${!canEdit() ? '' : `<div class="seg">${['all', 'todo'].map((f) => `<button type="button" data-act="filter" data-arg="${f}" aria-pressed="${S.filter === f}">${t(f === 'all' ? 'all' : 'onlyTodo')}</button>`).join('')}</div>`}
     ${groups.map((g) => { const r = rows.filter(({ x }) => of(x) === g); return r.length ? `<h2 class="sec">${ic(g)}${t('g_' + g)}</h2>${r.map(({ day, x }) => rowOf(x, { day, number: true })).join('')}` : ''; }).join('')}
     ${rows.length ? '' : `<p class="center state ok">${ic('ok')}${t('allDone')}</p>`}</div>`;
@@ -119,15 +212,16 @@ function itemPage() {
   const { day, item: x } = at, map = mapUrl(x.map);
   const tel = x.phone.replace(/[^\d+]/g, '');
   const books = x.status !== 'na' || x.resv;
-  return `${backBtn()}<article class="item"><p class="when">${esc(dateText(day.date))} ${esc(timeText(x))}</p><h1>${esc(tx(x.title))}</h1>${tag(x)}
+  const ph = photoOf(x);
+  return `${ph ? `<section class="hero">${img(ph.url, tx(x.title), true)}</section>` : backBtn()}<article class="item"><p class="when">${esc(dateText(day.date))} ${esc(timeText(x))}</p><h1>${esc(tx(x.title))}</h1>${tag(x)}
     <div class="stack">${map ? link(map, t('openMap'), 'map', 'main') : ''}${tel ? link('tel:' + tel, t('call'), 'call') : ''}
-      ${x.links.map((l) => link(l.url, tx(l.label) || t('website'), 'web')).join('')}
+      ${webLinks(x).map((l) => link(l.url, tx(l.label) || t('website'), 'web')).join('')}
       ${x.kind === 'stay' && canEdit() ? (x.chosen ? (day.items.filter((y) => y.kind === 'stay').length > 1 ? btn('unchoose', t('unpick'), { arg: x.id }) : '') : btn('choose', t('pickThis'), { arg: x.id })) : ''}</div>
     <dl class="facts">
       ${books ? `<div class="big"><div><dt>${t('resv')}</dt><dd>${x.resv ? `<b>${esc(x.resv)}</b>` : `<span class="none">${t('noResv')}</span>`}</dd></div>${x.resv ? `<button type="button" class="mini" data-act="copy" data-arg="${esc(x.resv)}">${t('copy')}</button>` : ''}</div>` : ''}
       ${fact('resvName', x.resvName)}${fact('phone', x.phone)}
       ${x.title.ja && S.lang !== 'ja' ? `<div><dt>${t('jaName')}</dt><dd lang="ja">${esc(x.title.ja)}</dd></div>` : ''}
-      ${fact('note', x.note)}</dl>
+      ${fact('note', x.note)}</dl>${credit(ph)}
     ${canEdit() ? btn('edit', t('editThis'), { icon: 'edit', arg: x.id }) : ''}</article>`;
 }
 const backBtn = () => `<button type="button" class="backbtn" data-act="back">${ic('back')}${t('back')}</button>`;
@@ -152,8 +246,9 @@ function editPage() {
     ${field('resvName', 'resvName', x.resvName, { attrs: 'autocomplete="off"' })}
     ${field('phone', 'phone', x.phone, { type: 'tel', max: 40, attrs: 'autocomplete="off"' })}
     ${field('map', 'f_map', x.map, { help: 'f_mapHelp', max: 1000 })}
-    <div id="links">${(x.links.length ? x.links : [{ url: '' }]).map(linkFields).join('')}</div>
+    <div id="links">${(webLinks(x).length ? webLinks(x) : [{ url: '' }]).map(linkFields).join('')}</div>
     <div class="stack" style="margin-top:0">${btn('morelink', t('f_moreLink'), { icon: 'plus' })}</div>
+    ${field('photo', 'f_photo', photoOf(x)?.url, { help: 'f_photoHelp', max: 1000, attrs: 'inputmode="url" autocapitalize="off"' })}
     ${field('note', 'note', x.note, { area: true, help: 'f_private' })}
     <details><summary>${t('f_otherNames')}</summary>${field('ja', 'f_ja', x.title.ja)}${field('en', 'f_en', x.title.en)}</details>
     ${isNew ? '' : `<div class="stack"><div class="pair">${btn('up', t('up'))}${btn('down', t('down'))}</div>${btn('del', t('del'), { cls: 'red' })}</div>`}
@@ -169,9 +264,11 @@ function syncKind() {
   if (k) for (const e of document.querySelectorAll('[data-only]')) e.hidden = (e.dataset.only === 'stay') !== (k === 'stay');
 }
 
+const langs = () => `<div class="seg" style="margin-top:14px">${[['zh', '中文', 'zh-Hant'], ['ja', '日本語', 'ja'], ['en', 'English', 'en']].map(([k, n, l]) => `<button type="button" lang="${l}" data-act="lang" data-arg="${k}" aria-pressed="${S.lang === k}">${n}</button>`).join('')}</div>`;
 function settings() {
   const T = S.trip;
-  return `<div class="page"><h1 style="margin-top:16px">${t('more')}</h1>
+  return `${backBtn()}<div class="page"><h1>${t('more')}</h1>
+    <h2 class="sec">${t('language')}</h2>${langs()}
     <h2 class="sec">${t('textSize')}</h2><div class="seg" style="margin-top:14px">${[0, 1, 2].map((n) => `<button type="button" data-act="size" data-arg="${n}" aria-pressed="${S.size === String(n)}">${t('s' + n)}</button>`).join('')}</div>
     ${!owner() ? '' : `
       <h2 class="sec">${t('invite')}</h2><div class="stack"><p>${t('inviteH')}</p>${btn('invite', t('inviteCopy'), { cls: 'main' })}<p id="inv" class="hint"></p></div>
@@ -202,23 +299,25 @@ async function updateMany(list) {
 const gatePage = () => `<div class="page center"><h1>${t('gateT')}</h1><p>${t('gateH')}</p></div>`;
 
 /* ---------- drawing ---------- */
-const PAGES = { home, day: dayPage, book: bookings, more: settings, item: itemPage, edit: editPage, editday: editDayPage, history: historyPage, update: updatePage };
-const TABS = [['home', 'overview'], ['book', 'bookings'], ['more', 'more']];
+const PAGES = { sights: sightsPage, hotels: hotelsPage, map: mapPage, home, day: dayPage, book: bookings, more: settings, item: itemPage, edit: editPage, editday: editDayPage, history: historyPage, update: updatePage };
+const TABS = [['home', 'overview', 'daily'], ['sights', 'sights', 'sight'], ['hotels', 'hotels', 'stay'], ['map', 'maptab', 'maptab'], ['book', 'bookings', 'bookings']];
 function draw({ top = false } = {}) {
   t = words(S.lang);
   document.documentElement.lang = { zh: 'zh-Hant', ja: 'ja', en: 'en' }[S.lang];
   document.documentElement.dataset.size = S.size;
   const live = S.screen === 'ready', v = S.nav.v, tab = S.nav.v === 'day' || S.nav.tab === 'day' ? 'home' : S.nav.tab || v;
   const editing = v === 'edit' || v === 'editday';
-  const langs = `<div class="langs">${[['zh', '中文', 'zh-Hant'], ['ja', '日本語', 'ja'], ['en', 'English', 'en']].map(([k, n, l]) => `<button type="button" lang="${l}" data-act="lang" data-arg="${k}" aria-pressed="${S.lang === k}">${n}</button>`).join('')}</div>`;
-  const strip = live && v === 'day' ? `<nav class="strip" aria-label="${t('daily')}" style="grid-template-columns:repeat(${Math.min(7, S.trip.days.length)},1fr)">${S.trip.days.map((d, i) => { const p = parts(d.date); return `<button type="button" data-act="day" data-arg="${i}"${i === S.nav.d ? ' aria-current="date"' : ''} aria-label="${esc(dateText(d.date))}">${p.d}<small>${p.w}</small></button>`; }).join('')}</nav>` : '';
   const body = live ? PAGES[v]() : S.screen === 'setup' ? setupPage() : S.screen === 'gate' ? gatePage()
     : S.screen === 'config' ? `<p class="center">${t('config')}</p>` : S.screen === 'error' ? `<div class="stack center"><p>${t('offline')}</p>${btn('retry', t('retry'))}</div>` : `<p class="center">${t('loading')}</p>`;
   const y = scrollY;
-  app.innerHTML = `<header class="top">${langs}${strip}</header>${demo ? `<p class="bar">${t('demo')}</p>` : ''}${S.offline ? `<p class="bar" role="status">${t('offline')}</p>` : ''}
-    <main tabindex="-1">${body}</main>${live && !editing ? `<nav class="tabs"><div>${TABS.map(([k, w]) => `<button type="button" data-act="tab" data-arg="${k}"${tab === k ? ' aria-current="page"' : ''}>${ic(k === 'home' ? 'daily' : w)}${t(w)}</button>`).join('')}</div></nav>` : ''}`;
+  const over = live && (v === 'home' || v === 'day' || (v === 'item' && find(S.nav.id) && photoOf(find(S.nav.id).item)));
+  const head = v === 'map' && live ? '' : `<header class="top${over ? ' over' : ''}">${live && v === 'item' && over ? `<button type="button" class="round" data-act="back" aria-label="${t('back')}">${ic('back')}</button>` : '<span></span>'}
+    ${live ? (v === 'more' || editing ? '' : `<button type="button" class="round" data-act="tab" data-arg="more">${ic('menu')}<span>${t('menu')}</span></button>`) : langs()}</header>`;
+  app.innerHTML = `${head}${demo ? `<p class="bar">${t('demo')}</p>` : ''}${S.offline ? `<p class="bar" role="status">${t('offline')}</p>` : ''}
+    <main tabindex="-1" class="v-${live ? v : 'plain'}">${body}</main>${live && !editing ? `<nav class="tabs"><div>${TABS.map(([k, w, i]) => `<button type="button" data-act="tab" data-arg="${k}"${tab === k ? ' aria-current="page"' : ''}>${ic(i)}${t(w)}</button>`).join('')}</div></nav>` : ''}`;
   if (live) document.title = tx(S.trip.title) || document.title;
   syncKind();
+  if (live && v === 'map') startMap();
   if (top) app.querySelector('main').focus({ preventScroll: true });
   scrollTo(0, top ? 0 : y);
 }
@@ -314,13 +413,18 @@ async function quick(op, msg) {
 }
 
 function readItem(form) {
-  const g = (n) => form.elements[n]?.value ?? '', old = S.form.item, links = [];
+  const g = (n) => form.elements[n]?.value ?? '', old = S.form.item, shown = webLinks(old), links = [];
   form.querySelectorAll('[data-link]').forEach((_, i) => {
     const raw = g('url' + i).trim(); if (!raw) return;
     const url = safeUrl(raw); if (!url || !/^https?:\/\/[^/?#]*\.[^/?#]{2,}/i.test(url)) throw { code: 'bad_url' };
-    const was = old.links[i]?.label || {}, name = g('lab' + i).trim();
+    const was = shown[i]?.label || {}, name = g('lab' + i).trim();
     links.push({ url, label: name === tx(was) ? was : name ? { zh: name } : {} });
   });
+  const was = photoOf(old), photo = g('photo').trim();
+  if (photo && photo !== was?.url && !safeUrl(photo)) throw { code: 'bad_url' };
+  if (photo) links.push(photo === was?.url ? was : { url: safeUrl(photo), label: { zh: PHOTO } });
+  const geo = old.links.find((l) => l.label?.zh === GEO);
+  if (geo && g('map').trim() === old.map) links.push(geo); // a changed place no longer matches its pin
   return { ...old, kind: g('kind'), title: { zh: g('zh'), ja: g('ja'), en: g('en') }, time: g('time'), end: g('end'), nights: +g('nights') || 1,
     status: g('status'), resv: g('resv'), resvName: g('resvName'), phone: g('phone'), map: g('map'), note: g('note'), links };
 }
@@ -367,6 +471,7 @@ const ACT = {
     go({ v: a });
   },
   day(a) { go({ v: 'day', d: +a }); },
+  mapday(a) { S.mapDay = +a; draw(); },
   todo() { S.filter = 'todo'; go({ v: 'book' }); },
   filter(a) { S.filter = a; draw(); },
   item(a) { go({ v: 'item', id: a, d: S.nav.d, tab: S.nav.tab || S.nav.v }); },
@@ -416,6 +521,8 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]');
   if (b) ACT[b.dataset.act](b.dataset.arg);
 });
+// A photo that will not load leaves the plain blue panel behind it.
+document.addEventListener('error', (e) => { if (e.target.tagName === 'IMG') e.target.classList.add('gone'); }, true);
 document.addEventListener('input', (e) => { if (e.target.form?.id === 'form') S.dirty = true; });
 document.addEventListener('change', (e) => {
   if (e.target.name === 'kind') syncKind();
